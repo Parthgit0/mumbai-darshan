@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://parthgit0.github.io/mumbai-darshan/)**
 
-See Mumbai by bicycle: ride its real streets, or press “Take me around” and be ridden from the Gateway to Flora Fountain. Pick Colaba and Fort, the Sea Link and Bandra, or the Marine Drive race.
+See Mumbai by bicycle, motorbike, car or on foot. Start anywhere on the map, or press “Take me around” and be shown the famous places. Pick Colaba and Fort, the Sea Link and Bandra, or the Marine Drive race.
 
     npm install
     npx vite                      # http://localhost:5230
@@ -30,3 +30,10 @@ Each part has its own map in `public/data/<part>/` and its own origin (`src/data
 
 `worli.json` holds the buildings south of the first box (18.985,72.808 to 19.0125,72.836), for the skyline. The tests take the part from `Q='?part=bandra'`.
 The bridge, bay, skyline, murals, landmarks, auto-rickshaw and boats are in `src/mumbai/bandra/`.
+
+## What you ride
+
+`src/mumbai/ride/index.js` holds the list (`RIDES`), how each one drives, getting off (`off`, `on`) and walking. The sports car, taxi and touring motorbike are our own designs, worked out by `node tools/ride/bake.mjs` from formulas in `tools/ride/` into `public/data/ride/`; `tools/ride/thumbs.mjs` takes their pictures for the menu. The superbike and its rider come from [Monsoon GP](https://github.com/Parthgit0/monsoon-gp) (`ride/race/`). No real make is meant.
+
+    node tools/rides.mjs drive    # also: walk, map, auto, phone
+    node tools/smooth.mjs         # frame times and camera steadiness

@@ -42,6 +42,7 @@ export class Bike {
   place(x, z, yaw) { this.pos.set(x, 0, z); this.yaw = this.camYaw = yaw; this.v = 0; this.steer = this.lean = 0; this.y = this.s.height(x, z); this.vy = 0; this.look = this.camPitch = 0; this.feel.reset(); }
   fwd() { return [Math.sin(this.yaw), -Math.cos(this.yaw)]; } // yaw is a compass bearing
   update(dt, I, bus) {
+    if (this.move) return this.move(dt, I, bus); // a motorbike, a car or on foot: src/mumbai/ride
     const surf = this.s.surface(this.pos.x, this.pos.z), grass = surf === 2 || surf === 3; this.stand = damp(this.stand, I.sprint && I.go ? 1 : 0, 5, dt); const top = lerp(9.8, 15, this.stand) * (grass ? .7 : 1); this.effort = damp(this.effort, I.go ? 1 : 0, 4, dt);
     if (this.air <= 0) { let a; if (this.drive) a = this.drive(dt, I, surf); /* hills bring their own push and pull: src/alpine/ride.js */ else { a = I.go ? 4.6 * (1 + this.stand * .45) * clamp(1.08 - this.v / top, -.4, 1) : 0; a -= .055 + this.v * this.v * .002 + (grass ? .35 : 0) * clamp(this.v, 0, 1); } if (I.brake) { a -= this.v > .05 ? 7.6 : 0; if (this.v < .15) a = Math.max(a, -1); } if (I.skid && this.v > 2) a -= 3.4; this.v += a * dt; if (I.brake && this.v < .1 && !I.go) this.v = damp(this.v, I.brakeHeld > .7 ? -1 : 0, 3, dt); else if (this.v < 0) this.v = I.brake ? this.v : Math.min(0, this.v + 2 * dt); }
     this.skid = damp(this.skid, I.skid && this.v > 2 ? 1 : 0, 8, dt);
@@ -65,7 +66,7 @@ export class Bike {
   folds(dt, turn) { const f = this.arms.fold, b = Math.sin(this.crank) * .05 * this.effort * (1 + this.stand), k = .12 + this.brake * .22 - this.stand * .3 + clamp(this.bump * 4, -.15, .15); f.x = damp(f.x, clamp(k + b - turn / .32, -.6, 1.3), 9, dt); f.y = damp(f.y, clamp(k - b + turn / .32, -.6, 1.3), 9, dt); }
   camera(cam, dt, I) {
     this.camYaw += angleTo(this.camYaw, this.yaw) * (1 - Math.exp(-dt * 9)); if (!I.looking) { this.look = damp(this.look, I.back ? 2.75 : 0, I.back ? 9 : 2.6, dt); this.camPitch = damp(this.camPitch, 0, 2.2, dt); }
-    if (this.view === 0) this.feel.eyes(cam, dt); else this.feel.chase(cam, dt);
+    if (this.view === 0 && this.move) this.rides.eyes(cam, dt); else if (this.view === 0) this.feel.eyes(cam, dt); else this.feel.chase(cam, dt);
     cam.updateProjectionMatrix();
   }
 }
