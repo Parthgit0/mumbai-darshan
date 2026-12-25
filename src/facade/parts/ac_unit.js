@@ -1,0 +1,3 @@
+// The outdoor half of an air conditioner on its two brackets, with its pipe. y = 0 is its foot.
+export const meta = { id: 'ac_unit', name: 'Air conditioner', size: { v: 0 } };
+export const build = (k, detail, { v }) => ({ paint: [k.box(.8, .56, .3, [0xdfddd5, 0xcfccc0, 0xe6e4de][v], 0, .28, .24), ...(detail ? [] : [k.cyl(.21, .21, .02, 0x4b4e50, 16, .1, .28, .4, Math.PI / 2), k.cyl(.06, .06, .03, 0x8a8c8c, 8, .1, .28, .405, Math.PI / 2)])], iron: detail ? [] : [k.box(.04, .04, .42, 0x3c3a36, -.28, -.02, .21), k.box(.04, .04, .42, 0x3c3a36, .28, -.02, .21), ...k.torus ? [k.torus(.2, .008, 0x9a9a96, 3, 14, .1, .28, .412), k.torus(.12, .008, 0x9a9a96, 3, 12, .1, .28, .412)] : []], matte: detail ? [] : [k.bar([-.36, .1, .1], [-.5, -.9, .03], .018, 0xcac6ba, 4)] });

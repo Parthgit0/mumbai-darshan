@@ -1,0 +1,11 @@
+// The harbour: launches at their moorings, ships in the haze, and the hills of Elephanta and the mainland behind them.
+import * as THREE from 'three'; import { Fleet } from '../world.js'; import { project, hash } from '../data.js'; import { WATER } from '../ground.js';
+export class Harbour {
+  constructor(scene) { this.scene = scene; const p = [], ix = [], hill = (x, z, w, h, s) => { const n = 40, o = p.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, a = (t - .5) * w, H = h * Math.pow(Math.sin(Math.PI * t), .8) * (.62 + .28 * Math.sin(t * 9 + s) + .16 * Math.sin(t * 23 + s * 3)); p.push(x, WATER - 2, z + a, x, WATER + Math.max(0, H), z + a); if (i < n) ix.push(o + i * 2, o + i * 2 + 1, o + i * 2 + 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2 + 2); } }; hill(6200, -3600, 2600, 170, 1); hill(6500, -2300, 1500, 120, 4); hill(8000, 1500, 8000, 210, 2); hill(8300, -5200, 5200, 250, 6);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4d5a4c, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(m); }
+  async load() {
+    const L = this.L = []; const add = (la, lo, yaw, s = 1) => { const [x, z] = project(la, lo); L.push({ x, z, y: WATER, yaw, scale: s, state: {}, id: L.length, phase: 0, h: hash(L.length, 5) * 9 }); }; for (let i = 0; i < 26; i++) add(18.9196 + .0062 * hash(i, 1) - (i % 3 ? 0 : .001), 72.8350 + .0008 + .0030 * hash(i, 2), 2.2 + hash(i, 3) * .7); for (let i = 0; i < 4; i++) add(18.92155 - i * .00009, 72.83497 + i * .00012, 2.23);
+    this.fleet = await new Fleet(this.scene, 'launch', L, { near: 90, far: 900, maxNear: 6, maxFar: 34, live: true }).load(); return this;
+  }
+  update(t, camera) { const f = this.fleet; if (!f) return; const c = camera.position; if (c.x < -250) { if (!this.off) { f.a.items = []; f.b.items = []; f.draw(t); this.off = true; } return; } this.off = false; for (const q of this.L) { q.y = WATER + .1 * Math.sin(t * .9 + q.h); q.roll = .035 * Math.sin(t * 1.1 + q.h * 2); q.pitch = .02 * Math.sin(t * .8 + q.h * 3); } f.place(c.x, c.z); f.draw(t); }
+}

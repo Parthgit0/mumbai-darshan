@@ -1,0 +1,9 @@
+// Flora Fountain: four tiers of Portland stone in a basin, with the goddess on top.
+import { add } from './kit.js';
+export const meta = { id: 'flora', name: 'Flora Fountain', kind: 'landmark', about: 'Flora is Roman, the stone is English, the traffic is entirely local.', at: [18.932492, 72.831499], replaces: [], solid: [Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * 6.283) * 8.6, Math.sin(i / 12 * 6.283) * 8.6])] };
+export function build(k, detail) {
+  const S = 0xe3dccb, D = 0xc4bba6, W = 0x4f7f86, n = detail ? 12 : 32, stone = [], water = [], o = { stone, water };
+  stone.push(k.lathe([[8.6, 0], [8.6, .75], [8.8, .85], [8.8, 1], [8, 1], [8, .3]], S, n)); water.push(k.cyl(8, 8, .05, W, n, 0, .72)); stone.push(k.lathe([[3.6, .3], [3.6, 1.5], [3.9, 1.7], [3.4, 1.9], [2.6, 2.1]], S, 8)); stone.push(k.lathe([[1.2, 1.9], [.9, 2.4], [1, 3], [3.2, 3.5], [3.4, 3.75], [3.1, 3.8], [.6, 3.6]], S, n)); water.push(k.cyl(3, 3, .04, W, n, 0, 3.72)); stone.push(k.lathe([[.9, 3.6], [.6, 4.2], [.7, 4.9], [1.9, 5.3], [2, 5.5], [1.8, 5.52], [.4, 5.4]], S, n)); stone.push(k.cyl(.55, .7, .9, S, 8, 0, 5.9));
+  stone.push(k.lathe([[.62, 6.3], [.5, 6.9], [.34, 7.5], [.3, 7.75], [.4, 8.05], [.36, 8.4], [.16, 8.55], [.1, 8.62]], S, 10), k.ball(.17, S, 0, 8.76), k.rod([-.3, 8.4, 0], [-.52, 7.7, .2], .07, S), k.rod([.3, 8.4, 0], [.55, 8.0, .3], .07, S), k.ball(.18, S, .6, 8, .34));
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a) * 5, z = Math.sin(a) * 5; stone.push(k.cyl(.8, 1, 1.4, D, 8, x, .7, z), k.lathe([[.55, 1.4], [.5, 2], [.3, 2.5], [.26, 2.7], [.32, 2.9], [.12, 3.05]], S, 8, x, 0, z), k.ball(.16, S, x, 3.2, z)); if (!detail) for (let j = 0; j < 4; j++) { const b = a + (j - 1.5) * .16; water.push(k.tube([[Math.cos(b) * 3.2, 3.7, Math.sin(b) * 3.2], [Math.cos(b) * 4, 3.4, Math.sin(b) * 4], [Math.cos(b) * 4.7, .75, Math.sin(b) * 4.7]], .03, 0xcfe4e6, 8, 4)); } } return { parts: o };
+}
