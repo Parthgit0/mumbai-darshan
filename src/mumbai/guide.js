@@ -5,7 +5,7 @@ export class Guide {
   constructor(streets, sights) { this.s = streets; this.sites = sights.map((q, i) => { const [x, z] = project(q[1], q[2]), [sx, sz] = q[5] ? project(...q[5]) : [x, z]; return { i, name: q[0], x, z, r: q[3], text: q[4], hi: q[6], ...this.field(sx, sz) }; }); }
   /** How far every corner of the map is from a point, along streets, in the direction they run. */
   field(x, z) {
-    const S = this.s, g = S.nearest(x, z, 160, 5) || S.nearest(x, z, 500, TOP), D = new Float64Array(S.adj.length).fill(1e9), heap = [], seed = (n, d) => { if (d < D[n]) { D[n] = d; heap.push([d, n]); } }; seed(S.a[g.e], g.s); if (!S.one[g.e]) seed(S.b[g.e], S.len[g.e] - g.s);
+    const S = this.s, g = S.nearest(x, z, 9, TOP) || S.nearest(x, z, 160, 5) || S.nearest(x, z, 500, TOP), D = new Float64Array(S.adj.length).fill(1e9), heap = [], seed = (n, d) => { if (d < D[n]) { D[n] = d; heap.push([d, n]); } }; seed(S.a[g.e], g.s); if (!S.one[g.e]) seed(S.b[g.e], S.len[g.e] - g.s);
     while (heap.length) { let k = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i; const [d, n] = heap[k]; heap[k] = heap[heap.length - 1]; heap.pop(); if (d > D[n]) continue; for (const e of S.adj[n]) { if (S.rank[e] > TOP) continue; const c = S.len[e] * (S.rank[e] > 5 ? 1.5 : 1); if (S.b[e] === n) seed(S.a[e], d + c); if (S.a[e] === n && !S.one[e]) seed(S.b[e], d + c); } }
     return { D, e: g.e, at: g.s, tx: g.x, tz: g.z };
   }
@@ -31,7 +31,7 @@ export class Trip {
   plan(bike) { this.P = this.g.route(this.T, bike.pos.x, bike.pos.z, bike.yaw); this.i = 0; this.was = null; this.way = this.wait = 0; this.stuck = 0; this.off = 0; this.pull = 0; if (!this.P) this.T = null; }
   stop() { this.T = this.P = null; this.auto = this.tour = false; this.rest = 0; }
   /** The nearest place on the tour that has not been seen this time round. */
-  onward(bike, seen) { let b = null, bd = 1e9; for (const T of this.g.sites) { if (seen.has(T.i)) continue; const g = this.g.s.nearest(bike.pos.x, bike.pos.z, 200, 6), d = g ? Math.min(this.g.s.one[g.e] ? 1e9 : g.s + T.D[this.g.s.a[g.e]], this.g.s.len[g.e] - g.s + T.D[this.g.s.b[g.e]]) : 0; if (d < bd) { bd = d; b = T; } } return b; }
+  onward(bike, seen) { let b = null, bd = 1e9; for (const T of this.g.sites) { if (seen.has(T.i)) continue; const g = this.g.s.nearest(bike.pos.x, bike.pos.z, 200, 6), d = g ? g.e === T.e && (T.at > g.s || !this.g.s.one[g.e]) ? Math.abs(T.at - g.s) : Math.min(this.g.s.one[g.e] ? 1e9 : g.s + T.D[this.g.s.a[g.e]], this.g.s.len[g.e] - g.s + T.D[this.g.s.b[g.e]]) : 0; if (d < bd) { bd = d; b = T; } } return b; }
   get left() { return this.P ? Math.max(0, this.P[this.P.length - 1][2] - this.P[this.i][2]) : 0; }
   /** The next bend worth telling: { side: -1 left, 0 straight on, 1 right, m: metres to it }. */
   turn() { const P = this.P; if (!P) return null; const h = i => { const a = P[Math.max(0, Math.min(P.length - 2, i))], b = P[Math.max(1, Math.min(P.length - 1, i + 1))]; return Math.atan2(b[0] - a[0], -(b[1] - a[1])); }; for (let i = this.i + 1; i < Math.min(P.length - 6, this.i + 90); i++) { const d = angleTo(h(i), h(i + 5)); if (Math.abs(d) > .7) return { side: Math.sign(d), m: P[i + 2][2] - P[this.i][2] }; } return { side: 0, m: this.left }; }

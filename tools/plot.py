@@ -1,6 +1,6 @@
 """Outlines of named things in game metres. plot.py osm.pkl id [id...]"""
-import sys, pickle, math
-LAT0, LON0 = 18.9265, 72.8315; KX, KZ = math.cos(math.radians(LAT0)) * 111320.0, 111260.0
+import sys, os, pickle, math
+LAT0, LON0 = dict(colaba=(18.9265, 72.8315), bandra=(19.0470, 72.8225))[os.environ.get("PART", "colaba")]; KX, KZ = math.cos(math.radians(LAT0)) * 111320.0, 111260.0
 d = pickle.load(open(sys.argv[1], 'rb')); ids = set(map(int, sys.argv[2:]))
 for a in d['areas']:
     if a[0] in ids:

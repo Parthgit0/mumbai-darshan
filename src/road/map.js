@@ -3,7 +3,7 @@
 //   tWear    one texel per 25 cm: how close the kerb is (r), a tree (g), a crossing or bus stop (b), a drain (a)
 // They are drawn again every 24 m or so, which costs well under a millisecond, and the shaders in shade.js read them.
 import * as THREE from 'three';
-import { hash, U } from '../data.js';
+import { hash, U, onLink } from '../data.js';
 
 export const SN = 1024, SM = .5, WN = 1024, WM = .25, REACH = 9, KR = 2.5, FIELD = 4.5; // sizes; how far a street's own paving reaches; how far a kerb is felt
 /** Uniforms shared by the road, the pavements, the kerbs, the paint, the decals and the water. */
@@ -16,7 +16,7 @@ export function styles(S) { // what each street is made of, the same on every vi
   for (let e = 0; e < n; e++) {
     const o = S.at(e, S.len[e] / 2), nm = S.names[S.name[e] - 1] || '', id = S.name[e] || 5000 + e, h0 = hash(id, 311), g = hash(id, 312), rank = S.rank[e]; let best = '', bd = 1e9; for (const q of S.hoods) { const d = Math.hypot(q[0] - o.x, q[1] - o.z); if (d < bd) { bd = d; best = q[2]; } }
     out.road[e] = ROAD.tar; out.pave[e] = h0 < .55 ? PAVE.block : h0 < .85 ? PAVE.slab : PAVE.plank;
-    out.tone[e] = Math.floor(g * 64);
+    out.tone[e] = onLink(o.x, o.z) && !rank ? 63 : Math.floor(g * 63); // 63: new tar, without cracks or patches
   } return out;
 }
 

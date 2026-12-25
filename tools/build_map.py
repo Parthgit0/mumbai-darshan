@@ -1,5 +1,5 @@
 """OSM + Overture + TfL docks -> compact binary world for the browser.
-usage: build_map.py osm.pkl overture.parquet docks.json outdir
+usage: PART=colaba|bandra build_map.py osm.pkl - - public/data/<part>
 World axes: x = metres east, z = metres south of the origin (Trafalgar Square). y is up, streets sit at y=0.
 """
 import base64
@@ -13,7 +13,16 @@ from shapely.strtree import STRtree
 from shapely import affinity
 import mapbox_earcut as earcut
 
-LAT0, LON0 = 18.9265, 72.8315
+PART = os.environ.get('PART', 'colaba')
+LINK = 'Bandra–Worli Sea Link'
+# What differs from one part of the city to the next. `area` is the outline you can ride in (lat, lon); origins are repeated in src/data.js.
+CFG = dict(
+    colaba=dict(origin=(18.9265, 72.8315), around=250, area=None, ids=(28845634, 28846517, 1466720480, 206808196, 54224655),
+                leafy=('Oval', 'Karve', 'Karmaveer', 'Wodehouse', 'Nathalal', 'Merewether', 'Garden', 'Mereweather', 'Ramchandani', 'Mahakavi', 'Bhagat Singh', 'Madame Cama', 'Mahatma Gandhi', 'K B Patil', 'Bhaurao', 'Dinshaw', 'Vaccha', 'Veer Nariman')),
+    bandra=dict(origin=(19.0470, 72.8225), around=110, ids=(281241933, 654567861, 74143794, 192598442),
+                area=((19.0172, 72.8110), (19.0172, 72.8138), (19.0376, 72.8191), (19.0402, 72.8212), (19.0412, 72.8240), (19.0436, 72.8290), (19.0462, 72.8318), (19.0580, 72.8318), (19.0580, 72.8218), (19.0520, 72.8198), (19.0470, 72.8180), (19.0410, 72.8163), (19.0376, 72.8160)),
+                leafy=('Hill Road', 'Mount Mary', 'Kane', 'Perry', 'St', 'Pali', 'Carmel', 'Pereira', 'Bullock', 'D’Monte', 'Peter Dias', 'Rebello', 'K C'), sea=14.0))[PART]
+LAT0, LON0 = CFG['origin']
 KX, KZ = math.cos(math.radians(LAT0)) * 111320.0, 111260.0
 BOXES = ((18.9165, 72.8250, 18.9365, 72.8385),)   # Colaba and Fort: from Colaba Market to Flora Fountain
 S, W, N, E = 18.9165, 72.8250, 18.9365, 72.8385
@@ -23,7 +32,8 @@ def log(*a): print('%5.1fs' % (time.time() - T0), *a, flush=True)
 def P(lon, lat): return ((lon - LON0) * KX, -(lat - LAT0) * KZ)
 def PL(pts): return [P(a, b) for a, b in pts]
 X0, Z0 = P(W, N); X1, Z1 = P(E, S)
-AREA = unary_union([box(*P(w, n), *P(e, s)) for s, w, n, e in BOXES])
+AREA = Polygon([P(b, a) for a, b in CFG['area']]) if CFG['area'] else unary_union([box(*P(w, n), *P(e, s)) for s, w, n, e in BOXES])
+if CFG['area']: X0, Z0, X1, Z1 = AREA.bounds
 EDGE = AREA.buffer(100, join_style=2)   # the detailed ground stops here; beyond it lies the ground of tools/horizon.py
 
 def num(v, d=None):
@@ -53,10 +63,11 @@ def lines(g):
     if g.geom_type in ('LineString', 'LinearRing'): return [g]
     return [p for q in getattr(g, 'geoms', []) for p in lines(q)]
 
-ROADW = dict(trunk=(7, 13), primary=(7, 12), secondary=(6.6, 10.5), tertiary=(6.2, 9), unclassified=(5.2, 7.6), residential=(5, 7.2),
+ROADW = dict(motorway=(16, 16), motorway_link=(7, 9), trunk=(7, 13), primary=(7, 12), secondary=(6.6, 10.5), tertiary=(6.2, 9), unclassified=(5.2, 7.6), residential=(5, 7.2),
              living_street=(4.4, 5.5), service=(3.6, 4.2), trunk_link=(5, 8), primary_link=(5, 8), secondary_link=(5, 7), tertiary_link=(5, 7), road=(5, 7))
-RANK = {k: i for i, k in enumerate(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'cycleway', 'footway', 'path'])}
+RANK = {'motorway': 0} | {k: i for i, k in enumerate(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'pedestrian', 'cycleway', 'footway', 'path'])}
 def way_width(t):
+    if t['highway'] == 'motorway': return 16.0, True
     a, b = ROADW[t['highway']]
     one = t.get('oneway') in ('yes', '1', '-1', 'true') or t.get('junction') == 'roundabout'
     w = a if one else b
@@ -171,7 +182,8 @@ class Pack:
         raw = b'LDN1' + len(h).to_bytes(4, 'little') + h + b''.join(s.data); n = 786432; open(path, 'w').write('[\n' + ',\n'.join('"' + base64.b64encode(raw[i:i + n]).decode() + '"' for i in range(0, len(raw), n)) + '\n]\n'); log(path, os.path.getsize(path) // 1024, 'KB')
 
 def main(osm, ov, docks, outdir):
-    d = pickle.load(open(osm, 'rb')); log('loaded')
+    d = pickle.load(open(osm, 'rb')); log('loaded'); os.makedirs(outdir, exist_ok=True)
+    if PART == 'bandra': bandra(d)
     ovh = {}
     if False:
         for rec, h, nf, fc, fm, rs in duckdb.connect().execute(f"select rec,height,num_floors,facade_color,facade_material,roof_shape from '{ov}'").fetchall():
@@ -185,7 +197,7 @@ def main(osm, ov, docks, outdir):
         isb, isp = t.get('building', 'no') not in ('no', 'construction', 'air_shaft'), t.get('building:part', 'no') != 'no'
         if not (isb or isp) or t.get('location') == 'underground' or (num(t.get('layer'), 0) or 0) < 0 : continue
         g = area_poly(a)
-        if g.is_empty or not g.intersects(AREA.buffer(250)) or g.area < 1.2: continue
+        if g.is_empty or not g.intersects(AREA.buffer(CFG['around'])) or g.area < 1.2: continue
         (parts if isp and not isb else blds).append((a[0], a[1], t, g))
     log('buildings', len(blds), 'parts', len(parts))
     prep = [p[3].representative_point() for p in parts]; ptree = STRtree(prep)
@@ -208,6 +220,9 @@ def main(osm, ov, docks, outdir):
         k = t.get('building')
         if k in ('garage', 'garages', 'shed', 'kiosk', 'roof', 'service'): return 3.4
         if k in ('church', 'chapel'): return 13
+        if PART == 'bandra' and CFG['village'].contains(g.centroid): return (4.6 if r < .3 else 7.6) + r * 2 if a < 260 else 10 + r * 6
+        if PART == 'bandra' and g.centroid.distance(Point(P(72.82250, 19.04655))) < 120: return 6 + r * 7   # low houses round the church, so that it is seen
+        if PART == 'bandra' and a > 200: return 14 + r * 12 if r < .72 else 26 + (r - .72) * 110
         return (7.4 if r < .3 else 11) + r if a < 90 else (11.5 + r * 7) if a < 260 else (15 + r * 6) if a < 1500 else 16 + r * 8
     def material(oid, t, g, h, cx, cz, o, landmark):
         c = colour(t.get('building:colour') or t.get('building:facade:colour') or (o and o[2])); m = (t.get('building:material') or (o and o[3]) or '').split(';')[0]
@@ -222,6 +237,7 @@ def main(osm, ov, docks, outdir):
         if k in ('palace', 'civic', 'public', 'government', 'museum'): return 3, c
         if h > 45: return 5, c
         lat, lon = LAT0 - cz / KZ, LON0 + cx / KX
+        if PART == 'bandra': return (2 if h < 17 or r < .35 else 5), c
         if k in ('office',) and g.area > 900: return (3 if r < .5 else 5), c
         if lon < 72.8287: return (2 if r < .85 else 5), c                  # the Art Deco row along the Oval, Churchgate
         if lat > 18.9265: return (3 if r < .62 else 2 if r < .88 else 5), c       # Fort and Kala Ghoda
@@ -257,6 +273,12 @@ def main(osm, ov, docks, outdir):
             if mh < 2.4 and h > .9: collide.append(g)
     LM = ('cathedral', 'church', 'castle', 'abbey', 'chapel', 'tower')
     skip = 0
+    if PART == 'bandra':   # some houses are drawn a little over the street: the street wins
+        ways = [LineString(PL(w[2])).buffer(way_width(w[1])[0] / 2 + .5) for w in drive if w[1]['highway'] != 'service' and w[1].get('tunnel') != 'building_passage' and w[1].get('covered') != 'yes']; wt = STRtree(ways); cutn = 0
+        for i, (oid, isway, t, g) in enumerate(blds):
+            L = [ways[j] for j in wt.query(g, 'intersects')]
+            if L: rest = [p for p in polys(g.difference(unary_union(L)).buffer(-.6, join_style=2).buffer(.6, join_style=2)) if p.area > 12]; blds[i] = (oid, isway, t, rest[0] if len(rest) == 1 else MultiPolygon(rest)); cutn += 1
+        blds = [b for b in blds if not b[3].is_empty]; log('houses trimmed for the street', cutn)
     for oid, isway, t, g in blds:
         o = ovh.get((isway, oid)); c = g.centroid; seed = int(rnd(oid, 9) * 65535)
         idx = [i for i in ptree.query(g, 'intersects') if g.covers(prep[i])]
@@ -315,7 +337,7 @@ def main(osm, ov, docks, outdir):
         t = w[1]; k = t.get('highway')
         if k and k not in ('proposed', 'construction', 'corridor', 'steps') and t.get('bridge', 'no') != 'no' and len(w[2]) > 1:
             l = LineString(PL(w[2]))
-            if l.intersects(river): bridges.append(l.buffer((way_width(t)[0] / 2 + 2.6) if k in ROADW else 2.4, cap_style=2).intersection(river.buffer(12)))
+            if l.intersects(river): bridges.append(l.buffer((way_width(t)[0] / 2 + (1.4 if k == 'motorway' else 2.6)) if k in ROADW else 2.4, cap_style=2).intersection(river.buffer(12)))
             elif l.intersects(pond): bridges.append(l.buffer(2.2, cap_style=2))
     bridge = unary_union(bridges).buffer(.6, join_style=2).buffer(-.6, join_style=2)
     rail = []
@@ -348,6 +370,11 @@ def main(osm, ov, docks, outdir):
     for w in d['ways']:
         if w[1].get('highway') in ('footway', 'path', 'pedestrian', 'cycleway', 'steps', 'bridleway') and not tunnel(w[1]) and len(w[2]) > 1:
             paths.append(LineString(PL(w[2])).buffer({'pedestrian': 3, 'cycleway': 1.6, 'path': .8}.get(w[1]['highway'], 1.35), cap_style=1, quad_segs=2))
+    yards = []
+    if PART == 'bandra':   # the space between the houses is gardens and compounds, not paving; the promenade by the sea stays paved
+        house = unary_union([Polygon(f[0]).buffer(2.2, join_style=2) for f in foot]); street = unary_union(roads).buffer(3.4, join_style=2); walk = unary_union(paths).buffer(.3)
+        free = AREA.difference(house).difference(street).difference(walk).difference(unary_union(hard)).difference(river.buffer(15)).difference(bridge.buffer(6)).difference(unary_union(grass)); free = free.buffer(-1.6, join_style=2).buffer(1.6, join_style=2).simplify(.3)
+        yards = [p for p in polys(free) if p.area > 45]; grass += yards; log('yards', len(yards), round(sum(p.area for p in yards)))
     log('roads', len(roads), 'grass', len(grass))
     # ---- graph: split ways at shared nodes
     use = Counter()
@@ -369,6 +396,24 @@ def main(osm, ov, docks, outdir):
                     edges.append((gn(ids[s], pts[s]), gn(ids[j], pts[j]), nm(t.get('name')), RANK.get(t['highway'].replace('_link', ''), 5), int(one), int(ww * 10), int(t.get('busway') is not None or t.get('lanes:psv') is not None or 'bus:lanes' in t), int(num(t.get('maxspeed'), 20))))
                     epts.append(np.asarray(seg, np.float32))
                 s = j
+    if PART == 'bandra':   # a one-way street that only leads off the edge of the ride is opened both ways, so that nobody is trapped
+        hub = next(e[1] for e in edges if e[3] == 2 and names[e[2] - 1] == 'Hill Road')
+        for turn in range(12):
+            back, out = defaultdict(list), defaultdict(list)
+            for e in edges:
+                back[e[1]].append(e[0]); out[e[0]].append(e[1])
+                if not e[4]: back[e[0]].append(e[1]); out[e[1]].append(e[0])
+            def reach(g):
+                S, L = {hub}, [hub]
+                while L:
+                    for m in g[L.pop()]:
+                        if m not in S: S.add(m); L.append(m)
+                return S
+            A, B = reach(back), reach(out); n = 0
+            for i, e in enumerate(edges):
+                if e[4] and e[3] and ((e[1] not in A) or (e[0] not in B)): edges[i] = e[:4] + (0,) + e[5:]; n += 1
+            if not n: break
+            log('opened both ways', n)
     walkw = [w for w in d['ways'] if w[1].get('highway') in ('pedestrian', 'cycleway', 'footway', 'path') and w[1].get('name') and not tunnel(w[1]) and len(w[2]) > 1]
     log('graph nodes', len(gxy), 'edges', len(edges), 'named paths', len(walkw))
     deg = Counter()
@@ -438,6 +483,12 @@ def main(osm, ov, docks, outdir):
                 for z in np.arange(z0, z1, step):
                     k += 1; q = Point(x + rnd(k, 1) * step * .8, z + rnd(k, 2) * step * .8)
                     if g.contains(q) and not len(ttree.query(q.buffer(9))): add('tree', q.x, q.y, rnd(k) * 6.28)
+    for p in yards:
+        x0, z0, x1, z1 = p.bounds; q0 = shapely.prepared.prep(p.buffer(-.8))
+        for x in np.arange(x0, x1, 10):
+            for z in np.arange(z0, z1, 10):
+                k += 1; q = Point(x + rnd(k, 1) * 9, z + rnd(k, 2) * 9)
+                if rnd(k, 3) < .33 and q0.contains(q): add('tree', q.x, q.y, rnd(k) * 6.28)
     lamps = 0
     for i, e in enumerate(edges):
         if e[3] > 6: continue
@@ -447,9 +498,10 @@ def main(osm, ov, docks, outdir):
             x, z = a.x - dz * off, a.y + dx * off
             add('lamp', x, z, math.atan2(-dx * off, dz * off)); side = -side; s += 24; lamps += 1
     # street trees: Mumbai's streets are full of them and the map has hardly any
-    LEAFY = ('Oval', 'Karve', 'Karmaveer', 'Wodehouse', 'Nathalal', 'Merewether', 'Garden', 'Mereweather', 'Ramchandani', 'Mahakavi', 'Bhagat Singh', 'Madame Cama', 'Mahatma Gandhi', 'K B Patil', 'Bhaurao', 'Dinshaw', 'Vaccha', 'Veer Nariman')
+    LEAFY = CFG['leafy']; deck = shapely.prepared.prep(bridge.buffer(4))
     for i, e in enumerate(edges):
         if e[3] > 6: continue
+        if e[3] < 1 and PART == 'bandra' or deck.intersects(dl[i]): continue
         l = dl[i]; nmx = names[e[2] - 1] if e[2] else ''; leafy = any(q in nmx for q in LEAFY); s = 6 + rnd(i, 40) * 8
         for side in (-1, 1):
             s = 6 + rnd(i, 41 + side) * 9
@@ -511,7 +563,8 @@ def main(osm, ov, docks, outdir):
             a, b, c = vv[ii[:, 0]], vv[ii[:, 1]], vv[ii[:, 2]]; cr = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]); ii[cr > 0] = ii[cr > 0][:, ::-1]
             v.append(vv); t.append(ii.ravel() + n); n += len(vv)
         return (np.concatenate(v).astype(np.float32).ravel(), np.concatenate(t).astype(np.uint32)) if v else (np.zeros(0, np.float32), np.zeros(0, np.uint32))
-    for k, gm in dict(river=river.simplify(.3), pond=pond.simplify(.2), bridge=bridge.simplify(.15), rail=rail).items():
+    if CFG.get('sea'): a, b, y = sea(d, river, bridge); g.add('river.v', a); g.add('river.i', b); g.add('river.y', y)
+    for k, gm in dict(**({} if CFG.get('sea') else dict(river=river.simplify(.3))), pond=pond.simplify(.2), bridge=bridge.simplify(.15), rail=rail).items():
         a, b = mesh(gm); g.add(k + '.v', a); g.add(k + '.i', b)
     inb = AREA.buffer(-1)
     bank = [np.asarray(l.simplify(.15).coords, np.float32) for l in lines(river.boundary.intersection(inb).difference(bridge.buffer(.05))) if l.length > 1]
@@ -526,7 +579,7 @@ def main(osm, ov, docks, outdir):
     for k, i, dt in (('h', 0, 'float32'), ('mh', 1, 'float32'), ('rh', 2, 'float32'), ('rdir', 3, 'float32'), ('mat', 4, 'uint8'), ('col', 5, 'int32'), ('rcol', 6, 'int32'), ('roof', 7, 'uint8'), ('use', 8, 'uint8'), ('name', 9, 'uint32'), ('seed', 10, 'uint16'), ('lm', 11, 'uint8')):
         b.add(k, np.array([r[i] for r in R]).astype(dt))
     b.save(outdir + '/buildings.json')
-    json.dump({str(i): made[i] for i in (28845634, 28846517, 1466720480, 206808196, 54224655)}, open('src/mumbai/landmarks/ids.json', 'w'))
+    F = 'src/mumbai/landmarks/ids.json'; ids = json.load(open(F)); ids.update({str(i): made[i] for i in CFG['ids']}); json.dump(ids, open(F, 'w'))
     # ---- streets and points
     s = Pack(); s.add('nodes', np.array(gxy, np.float32).ravel()); s.add('edges', np.array(edges, np.int32).ravel()); s.polylines('edge', epts)
     s.polylines('walk', [np.asarray(PL(w[2]), np.float32) for w in walkw]); s.add('walkname', np.array([nm(w[1]['name']) for w in walkw], np.uint32))
@@ -534,5 +587,88 @@ def main(osm, ov, docks, outdir):
     s.add('pts', np.array([(a, x, z, y, n, v) for a, x, z, y, n, v in q], np.float32).ravel()); log('kept points', Counter(p[0] for p in q))
     sig = [(x, z, r[1], r[0]) for n in d['nodes'] if n[3].get('highway') == 'traffic_signals' for x, z in [P(n[1], n[2])] for r in [road_at(x, z, 1.5, 6)] if r]
     s.add('signals', np.array(sig, np.float32).ravel())
+    if CFG.get('sea'): horizon(d, ov, outdir)
     s.save(outdir + '/streets.json', dict(names=names, hoods=[[round(p[0]), round(p[1]), n] for p, n in hoods], kinds=list(KIND)))
+
+# ---------------------------------------------------------------- Bandra: what its map needs that Colaba's did not
+def bandra(d):
+    """The village lanes, open streets where the map says private, and two gaps between the carriageways of the bridge to turn round in."""
+    CFG['village'] = unary_union([Polygon([P(b, a) for a, b in q]) for q in (((19.0545, 72.8226), (19.0552, 72.8252), (19.0580, 72.8250), (19.0586, 72.8228), (19.0560, 72.8230)), ((19.0510, 72.8270), (19.0540, 72.8262), (19.0548, 72.8310), (19.0528, 72.8312), (19.0512, 72.8290)))])
+    d['ways'] = [list(w) for w in d['ways']]; nid = -1; two = []
+    for w in d['ways']:
+        t = w[1]; n = t.get('name', '')
+        if n in ('B J Road', 'Byramji Jeejeebhoy Road'): t.update(highway='tertiary', oneway='no', lanes='2', name='Bandstand, B J Road')
+        if n == 'Rajiv Gandhi Sea Link' or (t.get('highway') == 'motorway' and w[2][0][1] < 19.05): t['name'] = LINK
+        if n == 'K C Road': t['name'] = 'K C Marg'
+        if n in ('Kane Road', 'Mount Mary Road'): t['oneway'] = 'no'
+    for lat in (19.0296, 19.0186):
+        ends = []
+        for w in d['ways']:
+            if w[1].get('highway') != 'motorway' or w[1].get('name') != LINK: continue
+            for j, (a, b) in enumerate(zip(w[2], w[2][1:])):
+                if (a[1] - lat) * (b[1] - lat) < 0 and a[0] < 72.819:
+                    k = (lat - a[1]) / (b[1] - a[1]); q = (a[0] + (b[0] - a[0]) * k, lat); w[2].insert(j + 1, q); w[3] = [*w[3]]; w[3].insert(j + 1, nid); ends.append((nid, q)); nid -= 1; break
+        log('turning place', lat, ends); assert len(ends) == 2
+        two.append([nid, dict(highway='tertiary', oneway='no', bridge='yes', layer='1', lanes='3', name=LINK), [e[1] for e in ends], [e[0] for e in ends]]); nid -= 1
+    d['ways'] += two
+    for a in d['areas']:
+        if a[0] == 635294991: a[2]['height'] = '74'   # the tall hotel at Land's End
+    d['ways'] = [w for w in d['ways'] if 'railway' not in w[1]]   # the new metro is nowhere near the ride
+def sea(d, river, bridge):
+    """Open water to the horizon, on a grid; it lies just under the sea wall at the shore and sinks towards deep water, so that the bridge stands high over it."""
+    q = lambda c: Polygon([P(b, a) for a, b in c]); W = -2.8
+    full = unary_union([area_poly(a) for a in d['areas'] if a[2].get('name') == 'Arabian Sea'] + [q(((18.90, 72.70), (18.90, 72.8086), (19.15, 72.8086), (19.15, 72.70))), q(((19.0127, 72.8084), (19.0127, 72.8155), (18.99, 72.8115), (18.97, 72.8084))), q(((19.0613, 72.8084), (19.0613, 72.8222), (19.075, 72.8205), (19.11, 72.822), (19.15, 72.8084)))]).buffer(1).buffer(-1).simplify(.3)
+    CFG['full'] = full; shore = full.boundary; near = AREA.buffer(500); x0, z0, x1, z1 = full.bounds; V, I, Y = [], [], []; n = 0; B = 384
+    shapely.prepare(shore); shapely.prepare(full)
+    for bx in range(math.floor(x0 / B), math.ceil(x1 / B)):
+        for bz in range(math.floor(z0 / B), math.ceil(z1 / B)):
+            c = box(bx * B, bz * B, (bx + 1) * B, (bz + 1) * B)
+            if not full.intersects(c): continue
+            fine = near.intersects(c) and shore.distance(c) < 420; m = 12 if fine else 1; s = B / m
+            for i in range(m):
+                for j in range(m):
+                    for p in polys(full.intersection(box(bx * B + i * s, bz * B + j * s, bx * B + (i + 1) * s, bz * B + (j + 1) * s))):
+                        r = [np.asarray(p.exterior.coords)[:-1]] + [np.asarray(h.coords)[:-1] for h in p.interiors]; v = np.concatenate(r); ii = np.asarray(earcut.triangulate_float64(v, np.cumsum([len(h) for h in r]).astype(np.uint32)), np.uint32).reshape(-1, 3)
+                        a, b, e = v[ii[:, 0]], v[ii[:, 1]], v[ii[:, 2]]; cr = (b[:, 0] - a[:, 0]) * (e[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (e[:, 0] - a[:, 0]); ii[cr > 0] = ii[cr > 0][:, ::-1]
+                        dist = shapely.distance(shapely.points(v), shore); k = np.clip(dist / 420, 0, 1); y = W - (CFG['sea'] + W) * k * k * (3 - 2 * k)
+                        V.append(v); I.append(ii.ravel() + n); Y.append(y); n += len(v)
+    log('sea points', n); return np.concatenate(V).astype(np.float32).ravel(), np.concatenate(I).astype(np.uint32), np.concatenate(Y).astype(np.float32)
+def horizon(d, extra, outdir):
+    """Everything past the edge of the ride: plain blocks for the towers of Worli and Dadar, the land they stand on, the far roads on stilts."""
+    h = Pack(); R = []; seen = set(); done = AREA.buffer(CFG['around']); more = []
+    for e in json.load(open(extra))['elements']:
+        if e['type'] == 'way': more.append((e['id'], True, e['tags'], [([(p['lon'], p['lat']) for p in e['geometry']], [])]))
+    for a in [*d['areas'], *more]:
+        t = a[2]
+        if t.get('building', 'no') in ('no', 'construction') or a[0] in seen: continue
+        seen.add(a[0]); g = area_poly(a)
+        if g.is_empty or g.area < 70 or done.contains(g.centroid) or CFG['full'].contains(g.centroid): continue
+        m = g.minimum_rotated_rectangle
+        if m.geom_type != 'Polygon': continue
+        c = np.asarray(m.exterior.coords); u, v = c[1] - c[0], c[2] - c[1]; w, l = np.hypot(*u), np.hypot(*v); k = math.sqrt(min(1, g.area / max(1, w * l))); lat = LAT0 - g.centroid.y / KZ; r = rnd(a[0]); r2 = rnd(a[0], 2)
+        H = num(t.get('height')) or (num(t.get('building:levels')) or 0) * 3.5
+        if not H: H = 8 + r * 12 if g.area < 260 else ((14 + r2 * 18 if r < .6 else 40 + r2 * 60 if r < .84 else 110 + r2 * 130) if lat < 19.024 else (14 + r2 * 16 if r < .8 else 34 + r2 * 60 if r < .97 else 60 + r2 * 40))
+        H = min(H, 7.5 * k * min(w, l) + 12)
+        R.append((g.centroid.x * 4, g.centroid.y * 4, w * k * 20, l * k * 20, math.atan2(u[1], u[0]) * 5000, min(H, 320) * 20))
+    h.add('blocks', np.round(np.array(R)).clip(-32767, 32767).astype(np.int16).ravel())
+    land = box(*P(72.795, 19.16), *P(72.93, 18.93)).difference(CFG['full'].buffer(.5)).difference(AREA.buffer(96, join_style=2)).simplify(1.5)
+    v, t, n = [], [], 0
+    for p in polys(land):
+        r = [np.asarray(p.exterior.coords)[:-1]] + [np.asarray(q.coords)[:-1] for q in p.interiors]; vv = np.concatenate(r); ii = np.asarray(earcut.triangulate_float64(vv, np.cumsum([len(q) for q in r]).astype(np.uint32)), np.uint32).reshape(-1, 3)
+        a, b, c = vv[ii[:, 0]], vv[ii[:, 1]], vv[ii[:, 2]]; cr = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]); ii[cr > 0] = ii[cr > 0][:, ::-1]; v.append(vv); t.append(ii.ravel() + n); n += len(vv)
+    h.add('land.v', np.concatenate(v).astype(np.float32).ravel()); h.add('land.i', np.concatenate(t).astype(np.uint32)); h.polylines('shore', [np.asarray(l.coords, np.float32) for p in polys(land) for l in lines(p.boundary.intersection(CFG['full'].buffer(2))) if l.length > 4])
+    dk = [q for w in d['ways'] if w[1].get('highway') in ('motorway', 'motorway_link') and w[1].get('bridge') and len(w[2]) > 1 for q in lines(LineString(PL(w[2])).difference(AREA.buffer(99, join_style=2))) if q.length > 5]
+    h.polylines('deck', [np.asarray(q.coords, np.float32) for q in dk])
+    # the box girder under the bridge and the piers it stands on; the two cable-stayed stretches have towers instead
+    tower, small = (Point(P(72.816853, 19.0350)), 232), (Point(P(72.813511, 19.0222)), 118); gd, pr = [], []; shore = CFG['full'].boundary
+    for w in d['ways']:
+        if w[1].get('highway') not in ('motorway', 'motorway_link') or len(w[2]) < 2 or not (w[1].get('bridge') or w[1].get('name') == LINK): continue
+        for q in lines(LineString(PL(w[2])).intersection(CFG['full'].buffer(8))):
+            if q.length < 8: continue
+            wide = way_width(w[1])[0]; gd.append(np.asarray([(wide, 0), *q.coords], np.float32)); s = 25
+            while s < q.length:
+                c = q.interpolate(s); e = q.interpolate(s + .5)
+                if tower[0].distance(c) > tower[1] and small[0].distance(c) > small[1] and CFG['full'].contains(c): k = min(1, shore.distance(c) / 420); pr.append((c.x, c.y, math.atan2(e.y - c.y, e.x - c.x), 2.8 + (CFG['sea'] - 2.8) * k * k * (3 - 2 * k), wide))
+                s += 50
+    h.polylines('girder', gd); h.add('piers', np.array(pr, np.float32).ravel()); log('piers', len(pr)); h.save(outdir + '/horizon.json'); log('horizon blocks', len(R), 'decks', len(dk))
 if __name__ == '__main__': main(*sys.argv[1:5])

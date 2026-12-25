@@ -1,5 +1,5 @@
 // Black cabs, red buses, cars and vans keeping left. People on the pavements live in people.js; Traffic starts them, moves them on and stops for them.
-import { hash, clamp, damp, angleTo } from './data.js';
+import { hash, clamp, damp, angleTo, PART_ID } from './data.js';
 import { Fleet } from './world.js';
 import { lightState } from './streets.js';
 import { People } from './people.js';
@@ -10,6 +10,7 @@ export const KINDS = [
   { id: 'taxi', p: 22, L: 3.85, w: .88, c: [0xffffff] }, { id: 'padmini', p: 12, L: 3.9, w: .8, c: [0xffffff] }, { id: 'scooter', p: 13, L: 1.8, w: .4, c: [0xffffff], slow: 9, wheel: .27 }, { id: 'modern_bus', p: 8, L: 11.2, w: 1.26, c: [0xb5201c, 0xb5201c, 0xc8261f], top: 3 },
   { id: 'car_hatch', p: 14, L: 4.1, w: .9, c: CARS }, { id: 'car_saloon', p: 9, L: 4.7, w: .92, c: CARS }, { id: 'car_suv', p: 12, L: 4.5, w: .95, c: CARS }, { id: 'white_van', p: 4, L: 5.5, w: 1, c: [0xf1f1ee, 0xe4e6e6, 0xd9c9a0], grime: .72 },
 ];
+if (PART_ID === 'bandra') { KINDS[0].p = 14; KINDS[1] = { id: 'rickshaw', p: 32, L: 2.65, w: .67, c: [0xffffff], slow: 9.5, wheel: .2, low: 1 }; KINDS[2].low = 1; } // autos run from Bandra northwards; like scooters they are kept off the Sea Link
 const TOTAL = KINDS.reduce((a, k) => a + k.p, 0);
 // how far ahead a driver looks, step by step (metres); boxes are [x, z, forward x, forward z, half length, half width]
 const LOOK = [0, .7, 1.5, 2.4, 3.5, 4.8, 6.3, 8, 10, 12.3, 15, 18, 21.5, 25.5, 30], Q0 = {}, Q1 = {}, M0 = [0, 0, 0, 0, 0, 0], M1 = [0, 0, 0, 0, 0, 0], M2 = [0, 0, 0, 0, 0, 0], FAR = { x: 1e6, z: 1e6 };
@@ -27,7 +28,7 @@ export class Traffic {
   rnd() { return hash(this.k++, 991); }
   clear() { this.v.length = 0; this.people.clear(); for (const t of this.types) t.n = 0; }
   spawnCar(x, z, near) {
-    const a = this.rnd() * 6.283, r = near + this.rnd() * (230 - near), q = this.s.nearest(x + Math.cos(a) * r, z + Math.sin(a) * r, 40, 5); if (!q) return; const S = this.s, e = q.e, rk = S.rank[e]; let R = this.rnd() * TOTAL, ti = 0; while (ti < KINDS.length - 1 && (R -= KINDS[ti].p) > 0) ti++; let t = this.types[ti]; if ((t.top && rk > t.top) || !t.fleet) { ti = 4 + Math.floor(this.rnd() * 3); t = this.types[ti]; } if (t.n >= 24 || (!t.slow && S.parking?.tight(e)) || S.len[e] < t.L + 2 || Math.hypot(q.x - x, q.z - z) < near) return;
+    const a = this.rnd() * 6.283, r = near + this.rnd() * (230 - near), q = this.s.nearest(x + Math.cos(a) * r, z + Math.sin(a) * r, 40, 5); if (!q) return; const S = this.s, e = q.e, rk = S.rank[e]; let R = this.rnd() * TOTAL, ti = 0; while (ti < KINDS.length - 1 && (R -= KINDS[ti].p) > 0) ti++; let t = this.types[ti]; if ((t.top && rk > t.top) || rk < (t.low || 0) || !t.fleet) { ti = 4 + Math.floor(this.rnd() * 3); t = this.types[ti]; } if (t.n >= 24 || (!t.slow && S.parking?.tight(e)) || S.len[e] < t.L + 2 || Math.hypot(q.x - x, q.z - z) < near) return;
     const only = t.slow ? 0 : S.parking?.only(e), dir = only || (S.one[e] || this.rnd() < .5 ? 1 : -1); if (!this.open(e * 2 + (dir > 0 ? 1 : 0))) return; for (const k of S.sig.get(e) || []) { const m = (k.s - q.s) * dir - t.L / 2; if (m > -1 && m < 4) return; } /* not on top of a stop line */ const v = { t: ti, e, s: dir > 0 ? q.s : S.len[e] - q.s, dir, v: 4, x: q.x, z: q.z, yaw: Math.atan2(q.dx * dir, -q.dz * dir), hue: this.rnd(), lane: this.rnd(), y: 0, color: 0, state: { roll: 0, crank: 0, speed: 0, siren: 0, brake: 0 }, phase: this.rnd() * 9, wait: 0, max: .8 + this.rnd() * .3, brake: 0, from: -1, way: [], turns: [null], side: 0, pull: 0, cut: .25, k: 1, P: new Float64Array(LOOK.length * 4), n: 0, gap: 60, gv: 0, body: 60, bv: 0, bd: 60, bs: 0, to: null, td: 0 }; v.color = t.c[Math.floor(v.hue * t.c.length)]; if (t.grime) v.dirt = t.grime + v.lane * (1 - t.grime); else if (t.id === 'taxi_electric') v.dirt = v.lane * .5; /* cabs are washed most nights */ if (t.siren && this.rnd() < t.siren) v.state.siren = 1; this.plan(v, t); this.pose(v, 1); const me = this.box(v); for (const o of this.v) { if (Math.hypot(o.x - v.x, o.z - v.z) < 8 + (t.L + this.types[o.t].L) / 3 || meet(me, this.box(o), .4, 2) > 0) return; } t.n++; this.v.push(v);
   }
   // ---- the way ahead: v.way lists the next streets (street * 2 + direction), v.turns the curve that leads into each of them

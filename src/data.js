@@ -28,8 +28,15 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
-const LAT0 = 18.9265, LON0 = 72.8315, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 111260;
+/** Which part of the city this page shows, and the spot on the map that lies at 0, 0 (tools/build_map.py has the same list). */
+const ORIGIN = { colaba: [18.9265, 72.8315], bandra: [19.0470, 72.8225] };
+export const PART_ID = ORIGIN[globalThis.location && new URLSearchParams(location.search).get('part')] ? new URLSearchParams(location.search).get('part') : 'colaba';
+const [LAT0, LON0] = ORIGIN[PART_ID], KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 111260;
 export const project = (lat, lon) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];
+
+/** Is this spot on the bridge over the bay? */
+const DECK = PART_ID === 'bandra' ? [[19.0165, 72.8121], [19.0379, 72.81764], [19.0394, 72.81823], [19.0407, 72.81927], [19.0418, 72.8209], [19.0427, 72.8233]].map(q => project(...q)) : [];
+export const onLink = (x, z) => { for (let i = 1; i < DECK.length; i++) { const [a, b] = DECK[i - 1], dx = DECK[i][0] - a, dz = DECK[i][1] - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(a + dx * t - x, b + dz * t - z) < 30) return true; } return false; };
 
 // uniforms every shader shares
 export const U = {

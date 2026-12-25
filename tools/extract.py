@@ -1,8 +1,8 @@
-"""Overpass answer (out body geom) -> the plain lists tools/build_map.py reads. usage: extract.py raw.json out.pkl"""
+"""Overpass answer (out body geom) -> the plain lists tools/build_map.py reads. usage: extract.py raw.json out.pkl [south,west,north,east]"""
 import sys, json, pickle
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
-src, out = sys.argv[1:3]; D = json.load(open(src))['elements']
+src, out = sys.argv[1:3]; BOX = [float(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else (18.9085, 72.8125, 18.9475, 72.8455); D = json.load(open(src))['elements']
 KEYS = ('building', 'building:part', 'natural', 'waterway', 'leisure', 'landuse', 'man_made', 'amenity', 'tourism', 'place', 'highway')
 nodes, ways, areas, coast, inrel = [], [], [], [], set()
 def ring(g): return [(p['lon'], p['lat']) for p in g]
@@ -19,7 +19,7 @@ for e in D:
     O = list(polygonize(unary_union(o))); I = list(polygonize(unary_union(i))) if i else []
     rings = [(list(a.exterior.coords), [list(b.exterior.coords) for b in I if a.contains(b.representative_point())]) for a in O]
     if rings: areas.append((e['id'], False, t, rings))
-S, W, N, E = 18.9085, 72.8125, 18.9475, 72.8455; B = box(W, S, E, N)
+S, W, N, E = BOX; B = box(W, S, E, N)
 line = unary_union([linemerge(coast) if len(coast) > 1 else coast[0], B.exterior]); land = 0
 for p in polygonize(line):
     c = p.representative_point(); 

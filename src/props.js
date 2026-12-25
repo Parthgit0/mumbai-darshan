@@ -1,6 +1,6 @@
 // Everything that stands on the pavement: phone boxes, lamps, stalls, pubs, trees, and the hire docks.
 import * as THREE from 'three';
-import { U, hash, project } from './data.js';
+import { U, hash, project, onLink } from './data.js';
 import { Greenery } from './green/index.js';
 import { Grid, greenGroup, lightState } from './streets.js';
 import { KERB } from './ground.js';
@@ -71,7 +71,7 @@ export class Props {
     out.k2 = K2; out.k6 = rest; out.pillar_box = pb; out.edward_post_box = E7;
     // lamps and seats: dolphins and camels on the Embankment
     const emb = o => /Embankment|Albert Embankment|The Queen’s Walk|Queen's Walk/.test(street(o)), [trafX, trafZ] = project(51.50775, -.12795), [dl, l0] = split(K.lamp, emb), [tl, sl] = split(l0, o => Math.hypot(o.x - trafX, o.z - trafZ) < 95);
-    out.street_lamp = sl; out.dolphin_lamp = dl; out.trafalgar_lamp = tl;
+    out.street_lamp = sl.filter(o => !onLink(o.x, o.z)); for (const o of K.lamp) if (onLink(o.x, o.z)) o.high = 9.4; out.dolphin_lamp = dl; out.trafalgar_lamp = tl;
     const benches = K.bench.filter(o => S.surface(o.x, o.z) !== 0), [cb, pbn] = split(benches, emb); for (const e of this.edges(/^Victoria Embankment$/)) for (let q = 15; q < S.len[e]; q += 44) { const o = S.at(e, q); for (const sd of [1, -1]) { const x = o.x - o.dz * sd * (S.w[e] / 2 + 3.2), z = o.z + o.dx * sd * (S.w[e] / 2 + 3.2); if (paved(x, z) && free({ x, z }) && cb.length < 60) { cb.push(at(x, z, Math.atan2(o.dz * sd, o.dx * sd))); break; } } }
     out.park_bench = pbn; out.camel_bench = cb;
     out.bollard = K.bollard; out.litter_bin = K.bin; out.belisha_beacon = K.belisha; out.traffic_light = K.signal;

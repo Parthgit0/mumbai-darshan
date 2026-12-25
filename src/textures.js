@@ -2,7 +2,7 @@
 // brick, stone, lawn, gravel and bark (public/data/tx-*.webp) then take the place of the drawings as they arrive.
 import * as THREE from 'three';
 import { drop } from './lean.js';
-import { hash, clamp, lerp } from './data.js';
+import { hash, clamp, lerp, PART_ID } from './data.js';
 
 const NS = 256, noise = new Float32Array(NS * NS);
 { // tiling value-noise fbm
@@ -117,7 +117,7 @@ function leaves() { // a spray of plane leaves on twigs
 
 // ---- lettering: shop fascias and pub names. 8 columns x 85 rows of 512 x 48
 const TRADES = ['Kitab Khana', 'Bakery', 'Tailors', 'Flowers', 'Irani Café', 'Dry Fish Mart', 'Umbrella Mart', 'Topi House', 'Medical Stores', 'Dairy Farm', 'Music House', 'Stationers', 'Hair Saloon', 'Cold Drinks', 'Fruit Centre', 'Antiques', 'Chai', 'Shoe House', 'Paper Stall', 'Mutton Shop', 'Vada Pav', 'Pav Bhaji', 'Hardware', 'Opticians', 'Lunch Home', 'Chinese Corner', 'Sandwich Stall', 'Laundry', 'Frame Works', 'Leather Goods', 'Maps & Prints', 'Watch Repairs', 'Cycle Mart', 'Ticket House', 'Toys', 'Sitar House', 'Sari Centre', 'Estate Agents', 'Travels', 'Art Gallery'];
-const SUR = ['Mistry', 'Kulkarni', 'Shetty', 'Irani', 'Patil', 'D’Souza', 'Merchant', 'Shah', 'Khan', 'Pereira', 'Joshi', 'Contractor', 'Sawant', 'Ansari', 'Kapadia', 'Fernandes', 'Naik', 'Batliwala', 'Mehta', 'Gaikwad', 'Shaikh', 'Pinto', 'Desai', 'Chavan', 'Bhatt', 'Lokhande', 'Daruwala', 'Kamat', 'Sequeira', 'Jadhav', 'Vora', 'Qureshi', 'New Bombay', 'Shree Ganesh', 'Laxmi', 'National', 'Bharat', 'Colaba', 'Apollo', 'Royal', 'Ashoka', 'Sagar'];
+const SUR = ['Mistry', 'Kulkarni', 'Shetty', 'Irani', 'Patil', 'D’Souza', 'Merchant', 'Shah', 'Khan', 'Pereira', 'Joshi', 'Contractor', 'Sawant', 'Ansari', 'Kapadia', 'Fernandes', 'Naik', 'Batliwala', 'Mehta', 'Gaikwad', 'Shaikh', 'Pinto', 'Desai', 'Chavan', 'Bhatt', 'Lokhande', 'Daruwala', 'Kamat', 'Sequeira', 'Jadhav', 'Vora', 'Qureshi', 'New Bombay', 'Shree Ganesh', 'Laxmi', 'National', 'Bharat', PART_ID === 'bandra' ? 'Bandra' : 'Colaba', 'Apollo', 'Royal', 'Ashoka', 'Sagar'];
 const HINDI = { 1: 'बेकरी', 2: 'शिंपी', 3: 'फुलांचे दुकान', 4: 'इराणी कॅफे', 8: 'औषधालय', 9: 'दूध डेअरी', 12: 'केश कर्तनालय', 14: 'फळांचे दुकान', 16: 'अमृततुल्य चहा', 20: 'वडा पाव', 21: 'पाव भाजी', 27: 'लॉन्ड्री', 34: 'खेळणी', 36: 'साडी केंद्र' };
 export const SIGN = { cols: 8, rows: 85, shops: 200 };
 export function makeSigns(pubs) {

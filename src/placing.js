@@ -1,6 +1,6 @@
 // Works out where the stuff of a street stands: parked cars first, then every model file that carries meta.place.
 // Slow and thorough, so tools/bake.mjs runs it once and the game only loads the answer. The rules are explained in docs/STREETS.md.
-import { hash, project, loadPack, clamp } from './data.js';
+import { hash, project, loadPack, clamp, PART_ID } from './data.js';
 import { KERB } from './ground.js';
 import { Grid } from './streets.js';
 import { SIGHTS, STARTS } from './places.js';
@@ -26,7 +26,7 @@ export class Placer {
   constructor(props) { this.p = props; this.s = props.s; this.busy = new Grid(8); this.tall = new Grid(32); this.zones = new Grid(32); this.own = new Map(); this.hoods = new Map(); }
   async ready(L) {
     this.L = L; const S = this.s, P = this.p; S.rasters.delete = () => false; // keep every raster while we work; done() puts that back
-    const [bp, gp] = await Promise.all(['buildings', 'ground'].map(n => loadPack(`./data/${n}.json`))); this.gp = gp; for (const k in ROOM) for (const o of L[k] || []) if (!o.gone) this.block(o.x, o.z, ROOM[k]); for (const l of Object.values(POSTS)) for (const q of l) this.block(...project(q[0], q[1]), 1.5); /* guards, buskers and the rest keep their pitch */
+    const [bp, gp] = await Promise.all(['buildings', 'ground'].map(n => loadPack(`./data/${PART_ID}/${n}.json`))); this.gp = gp; for (const k in ROOM) for (const o of L[k] || []) if (!o.gone) this.block(o.x, o.z, ROOM[k]); for (const l of Object.values(POSTS)) for (const q of l) this.block(...project(q[0], q[1]), 1.5); /* guards, buskers and the rest keep their pitch */
     for (const o of P.K.tree) this.block(o.x, o.z, .55); for (const d of L.docks) { for (const [x, z] of d.slots) { this.block(x, z, 1.1); this.block(x - Math.sin(d.yaw) * 1.6, z + Math.cos(d.yaw) * 1.6, 1); this.zone(x, z, 8.5); } if (d.sign) this.block(...d.sign, .6); const [mx, mz] = d.slots[d.slots.length >> 1] || [], g = mx !== undefined && S.nearest(mx, mz, 90, 6); if (g) { const n = Math.ceil(Math.hypot(g.x - mx, g.z - mz)); for (let i = 1; i < n; i++) this.block(mx + (g.x - mx) * i / n, mz + (g.z - mz) * i / n, 2.6); } } // the way in from the street stays open
     // where nothing may be parked: crossings, lights, bus stops, stations, stalls, starting places, job ends, sights and landmarks, junctions
     const X = gp.get('cross'); this.cross = []; for (let i = 0; i < X.length; i += 5) { this.zone(X[i], X[i + 1], X[i + 4] === 1 ? 15 : 9); this.cross.push({ x: X[i], z: X[i + 1] }); this.block(X[i], X[i + 1], X[i + 3] / 2 + 1.6); }

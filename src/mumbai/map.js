@@ -1,5 +1,6 @@
 // The map of the part: drawn once from the same data the streets are built from, shown small in the corner and large on M.
-const W = 1.25; // dots a metre
+import { PART_ID } from '../data.js';
+const W = PART_ID === 'bandra' ? .9 : 1.25; // dots a metre
 
 export class CityMap {
   constructor(root, { gp, bp, streets, bounds, guide, on }) {

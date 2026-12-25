@@ -1,15 +1,16 @@
 // The Thames and the park lakes. The river is brown-green with small chop, calm slicks and a moving mirror of the banks;
 // a picture seen from above, tBank, says where walls (g), piers (r) and the water behind them (b) are, for foam, wakes and mud.
 import * as THREE from 'three';
-import { patch } from './shade.js';
+import { patch } from './shade.js'; import { PART_ID } from '../data.js';
 import { R } from './map.js';
 export const W = { tBank: { value: null }, uBank: { value: new THREE.Vector2(1e6, 1e6) }, tWave: { value: null }, uFlow: { value: new THREE.Vector2(1, 0) } };
 const N = 1024, HALF = 256, NEAR = 9; // the picture covers 512 m; a wall is felt 9 m out
+const SEA = PART_ID === 'bandra' ? 'mix(vec3(.012, .046, .056), vec3(.030, .082, .088), smoothstep(.3, .75, n1.g * .5 + n2.r * .5))' : 'mix(vec3(.060, .055, .034), vec3(.098, .086, .052), smoothstep(.3, .75, n1.g * .5 + n2.r * .5))';
 const WATER = river => `
   vec2 w = vP.xz; float far = length(vP - cameraPosition); vec4 n1 = texture2D(tN, w / 190. + uTime * .0004), n2 = texture2D(tN, w / 41. - uTime * uFlow * .004), n3 = texture2D(tN, w / 7. - uTime * uFlow * .03); float calm = smoothstep(.42, .62, n1.r * .55 + n2.g * .45);
   vec2 q = w - uFlow * uTime * ${river ? '.42' : '.03'}, v = uTime * vec2(.31, .17); vec2 a = texture2D(tWave, q / 23. + v * .04).xy * 2. - 1., b = texture2D(tWave, q.yx / 8.7 - v.yx * .10).yx * 2. - 1., c = texture2D(tWave, q / 3.1 + v.yx * .16).xy * 2. - 1., d = texture2D(tWave, w / 67. - v * .012).xy * 2. - 1.; float k1 = smoothstep(260., 40., far), k2 = smoothstep(70., 12., far);
   vec2 s = (a * .60 * mix(1., .55, calm) + b * .50 * k1 * mix(1., .35, calm) + c * .34 * k2 * mix(1., .3, calm) + d * .45) * ${river ? '.27' : '.085'}; float rough = mix(${river ? '.30, .10' : '.12, .05'}, k1 * .6 + k2 * .4);
-  vec3 col = ${river ? 'mix(vec3(.060, .055, .034), vec3(.098, .086, .052), smoothstep(.3, .75, n1.g * .5 + n2.r * .5))' : 'mix(vec3(.020, .030, .018), vec3(.040, .052, .028), n2.r)'}; float fo = 0., mud = 0.;
+  vec3 col = ${river ? SEA : 'mix(vec3(.020, .030, .018), vec3(.040, .052, .028), n2.r)'}; float fo = 0., mud = 0.;
   ${river ? `vec2 u = (w - uBank) / ${(HALF * 2).toFixed(1)}; vec2 e = abs(u) * 2.; float in1 = smoothstep(1., .92, max(e.x, e.y)); vec4 m = textureLod(tBank, u + .5, 0.) * in1; float sh = (1. - m.g) * ${NEAR.toFixed(1)}, lap = sin(uTime * .9 + n2.r * 20.) * .12;
   float beach = smoothstep(.50, .64, texture2D(tN, w / 230. + .21).r) * in1, edge = 5.2 * beach * (.55 + .9 * n2.g) + (n3.r - .5) * 1.1 + lap; mud = beach * smoothstep(edge + .10, edge - .12, sh); float line = smoothstep(.55, .0, abs(sh - edge)) * beach + smoothstep(.75, .05, sh + (n3.r - .5) * .6 + lap) * (1. - beach) * in1;
   float froth = smoothstep(.42, .70, n3.r * .5 + texture2D(tN, w / 1.9 - uTime * uFlow * .10).r * .5); fo = clamp(line * (.35 + froth) * .95 + smoothstep(.05, .6, m.r) * (.3 + 1.2 * froth) + m.b * smoothstep(.52, .72, n3.r * .55 + texture2D(tN, w / 2.7 - uTime * uFlow * .16).g * .45) * .55, 0., 1.); s += (vec2(n3.r, n3.g) - .5) * m.b * .5; col = mix(col, vec3(.12, .10, .062), smoothstep(5., 0., sh - edge) * .5);
