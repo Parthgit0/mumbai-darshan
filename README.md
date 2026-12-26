@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://parthgit0.github.io/mumbai-darshan/)**
 
-See Mumbai by bicycle, motorbike, car or on foot. Start anywhere on the map, or press “Take me around” and be shown the famous places. Pick Colaba and Fort, the Sea Link and Bandra, or the Marine Drive race.
+See Mumbai by bicycle, motorbike, car or on foot. Start anywhere on the map, or press “Take me around” and be shown the famous places. Pick Colaba and Fort, the Sea Link and Bandra, CSMT and the Bazaars, Malabar Hill, or the Marine Drive race.
 
     npm install
     npx vite                      # http://localhost:5230
@@ -30,6 +30,17 @@ Each part has its own map in `public/data/<part>/` and its own origin (`src/data
 
 `worli.json` holds the buildings south of the first box (18.985,72.808 to 19.0125,72.836), for the skyline. The tests take the part from `Q='?part=bandra'`.
 The bridge, bay, skyline, murals, landmarks, auto-rickshaw and boats are in `src/mumbai/bandra/`.
+
+CSMT and the Bazaars is made the same way (`tools/bazaar.overpass`, box 18.9335,72.8245,18.9605,72.8425, `PART=bazaar`, no `worli.json`: pass `-`). The map shows only some of the houses there, so `bazaar()` in `tools/build_map.py` fills the gaps along the lanes with invented shop-houses. It also takes the J.J. Flyover off the streets; `src/mumbai/bazaar/places.js` builds it overhead, with the station, the markets and the mosques.
+
+Malabar Hill (`tools/malabar.overpass`, box 18.9375,72.7845,18.9655,72.8215, `PART=malabar`) also has heights. Put the terrarium tiles 14/11504-11506/7312-7314 of [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) in a folder as `t_<x>_<y>.png` and name it in `DEM`; `heights()` writes `lift.json`. The game itself stays flat: `src/lift.js` only lifts the picture, and every house has a level pad. A part with `hills: true` in `places.js` uses it.
+
+## The crowd
+
+`tools/people/` sews the people: `cast/<id>.mjs` is one person, `desi.mjs` makes saris, kurtas, dupattas, sandals and caps, the rest cuts and hangs the cloth on a MakeHuman body. It needs the `src/mpfb/data` folder of [mpfb2](https://github.com/makehumancommunity/mpfb2) (CC0): give its path in `MH`. Colours and who is seen where: `src/people/cast.js`.
+
+    MH=/path/to/data node tools/people/build.mjs sari_woman    # 40 seconds
+    node tools/people.mjs sari_woman --walk                    # also --face, --pals; in work/people/
 
 ## What you ride
 

@@ -6,7 +6,7 @@ import { Crowd, loadBody } from './people/crowd.js'; import { solve, stride } fr
 const MAX = 220, SEE = 95, GONE = 118, TAU = Math.PI * 2; let made = null; // the bodies are shared with the album
 export const bodies = () => made ||= Promise.all(IDS.map(id => loadBody(id).catch(e => { console.error(e); return null; }))).then(L => L.filter(Boolean));
 // where it is busy and where it is quiet: metres east and south, radius, how full the pavement is (1 is an ordinary street)
-const BUSY = [[19.0552, 72.8285, 420, 2.2], [19.0490, 72.8207, 520, 2], [19.0531, 72.8287, 260, 1.8], [18.9212, 72.8316, 420, 2.6], [18.9222, 72.8341, 240, 2.4], [18.9255, 72.8318, 220, 1.8], [18.9325, 72.8318, 300, 2]];
+const BUSY = [[19.0552, 72.8285, 420, 2.2], [19.0490, 72.8207, 520, 2], [19.0531, 72.8287, 260, 1.8], [18.9212, 72.8316, 420, 2.6], [18.9222, 72.8341, 240, 2.4], [18.9255, 72.8318, 220, 1.8], [18.9325, 72.8318, 300, 2], [18.9395, 72.8348, 300, 2.3], [18.9478, 72.8335, 320, 2.6], [18.9525, 72.8335, 480, 2.6], [18.9500, 72.8315, 320, 2.4], [18.9553, 72.8105, 300, 2.2]];
 
 export class People {
   constructor(scene, streets) {

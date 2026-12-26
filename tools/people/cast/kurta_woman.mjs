@@ -1,0 +1,4 @@
+// A long kurta, trousers of the same cotton and a dupatta.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_woman', seed: 33, tall: 1.61, body: { male: 0, age: 31, muscle: .4, weight: 0.45, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xcb9672, red: .3, age: .03, lash: .0032, lips: 0xa05048, brow: .0042 }, hairC: 0x14100d, eyes: 0x2a190e, roots: 1, sole: .013, hairline: { recede: 0 }, over: skins({ bangles: GOLD }),
+  wear: (p, k) => { const f = k.sandals(p, { kind: 'cross', c: 0x7a5630 }), t = k.trousers(p, { fit: .8, wide: .012, bunch: 1 }), u = k.kurta(p, { long: p.knee - .02, sleeve: 1.6, edge: 'zari', all: { kind: 'butti', size: .06, k: 1.35 }, neckline: GOLD, chest: .010, waist: .016 }); return [f, t, u, ...k.dupatta(p, { edge: 'thin', all: { kind: 'bandhani', size: .05, k: .72 } }), k.sleek(p), k.plait(p, { len: .4 })]; } };

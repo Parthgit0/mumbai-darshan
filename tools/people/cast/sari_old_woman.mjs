@@ -1,0 +1,4 @@
+// A grandmother in a pale cotton sari with a coloured border.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_woman', seed: 77, tall: 1.52, body: { male: 0, age: 72, muscle: .4, weight: 0.62, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xcb9672, red: .3, age: .95, lash: .0032, lips: 0xa05048, brow: .0042 }, hairC: 0xb9b4ac, eyes: 0x2a190e, roots: 1, sole: .013, hairline: { recede: 0 }, over: skins({ bindi: 0x7a1020, bangles: GOLD }),
+  wear: (p, k) => { const b = k.top(p, { slot: 'top', sleeve: .95, hemAt: .32, fit: .8, layer: 0, nk: -.02 }), f = k.sandals(p, { kind: 'cross' }); return [f, b, ...k.sari(p, { edge: 'blue', end: p.hip - .25, all: { kind: 'stripe', size: .05, k: .9 } }), ...k.bun(p, { thick: .015, side: .01, at: .01, size: .034, burn: .028 }), ...k.glasses(p, {})]; } };

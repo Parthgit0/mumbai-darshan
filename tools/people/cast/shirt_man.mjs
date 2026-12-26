@@ -1,0 +1,4 @@
+// A checked half-sleeved shirt, worn loose, and a moustache.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_man', seed: 41, tall: 1.68, body: { male: 1, age: 42, muscle: 0.45, weight: 0.6, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xc4906c, red: .3, age: .4, stubble: .35, brow: .0056 }, hairC: 0x14100d, eyes: 0x2a190e, roots: 1, sole: .013, hairline: { recede: .4 }, over: skins({ moustache: 0x15110e }),
+  wear: (p, k) => { const f = k.sandals(p, { kind: 'cross' }), t = k.trousers(p, { crease: 1, wide: .008 }), h = k.top(p, { slot: 'top', shirt: 1, pocket: 1, sleeve: .88, arm1: .02, hemAt: -.01, fit: 1.25, pat: { kind: 'check', size: .055, c: .62, fine: 1 } }), c = k.collar(p, h, { gap: .16 }); return [f, t, h, c, k.cap(p, { thick: .02, side: .008, part: -.03, quiff: .004, recede: .4 })]; } };

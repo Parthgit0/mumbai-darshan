@@ -1,0 +1,4 @@
+// A schoolboy: white shirt, shorts, tie, satchel on his back.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_young', seed: 16, tall: 1.45, body: { male: 1, age: 14, muscle: 0.4, weight: 0.35, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xc4906c, red: .3, age: 0, stubble: 0, brow: .0056 }, hairC: 0x14100d, eyes: 0x2a190e, roots: 1, hairline: { recede: 0 }, over: skins({ socks: .3 }), sole: .02,
+  wear: (p, k) => { const f = k.shoes(p, { kind: 'shoe' }), h = k.top(p, { slot: 'top', shirt: 1, sleeve: .8, hemAt: (p.waist - .05 - p.crotch) / p.k, fit: 1.05, waist: .012, hem: .004, hip: .004 }), c = k.collar(p, h, { gap: .04 }), t = k.tie(p), s = k.trousers(p, { rise: .05, short: .82, fit: 1.3, wide: .02, crease: 1 }); return [f, h, c, t, s, k.backpack(p, { slot: 'acc2', size: [.27, .36, .15] }), k.cap(p, { thick: .014, side: .006, part: -.03 })]; } };

@@ -1,0 +1,4 @@
+// A short printed kurti over jeans, a shoulder bag, loose hair.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_young', seed: 64, tall: 1.63, body: { male: 0, age: 23, muscle: .4, weight: 0.36, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xcb9672, red: .3, age: 0, lash: .0032, lips: 0xa05048, brow: .0042 }, hairC: 0x14100d, eyes: 0x2a190e, roots: 1, sole: .013, hairline: { recede: 0 },
+  wear: (p, k) => { const f = k.sandals(p, { kind: 'cross', c: 0x5a3a22 }), t = k.trousers(p, { fit: .45, jeans: 1, fab: 'denim', bunch: .7 }), u = k.kurta(p, { long: p.crotch - .16, slit: p.hip - .01, sleeve: 1.45, all: { kind: 'flower', size: .07, k: 1.4 }, neckline: [.92, .88, .78], waist: .012, chest: .009 }); return [f, t, u, k.long(p, { to: .3, wave: .006, part: .008, body: .02 }), k.bag(p, { slot: 'acc2', side: 1, cross: true, size: [.27, .25, .07], leather: 0 })]; } };

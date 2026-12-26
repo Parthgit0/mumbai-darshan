@@ -29,7 +29,7 @@ export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 /** Which part of the city this page shows, and the spot on the map that lies at 0, 0 (tools/build_map.py has the same list). */
-const ORIGIN = { colaba: [18.9265, 72.8315], bandra: [19.0470, 72.8225] };
+const ORIGIN = { colaba: [18.9265, 72.8315], bandra: [19.0470, 72.8225], bazaar: [18.9465, 72.8340], malabar: [18.9525, 72.8035] };
 export const PART_ID = ORIGIN[globalThis.location && new URLSearchParams(location.search).get('part')] ? new URLSearchParams(location.search).get('part') : 'colaba';
 const [LAT0, LON0] = ORIGIN[PART_ID], KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 111260;
 export const project = (lat, lon) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];

@@ -1,0 +1,4 @@
+// An office worker: shirt tucked in, belt, a bag across the shoulder.
+import { skins, GOLD } from '../desi.mjs';
+export default { as: 'ped_city', seed: 42, tall: 1.71, body: { male: 1, age: 36, muscle: 0.45, weight: 0.5, race: { caucasian: .72, african: .28 } }, skin: { tone: 0xc4906c, red: .3, age: .2, stubble: .3, brow: .0056 }, hairC: 0x14100d, eyes: 0x2a190e, roots: 1, hairline: { recede: .2 }, over: skins({ moustache: 0x15110e }),
+  wear: (p, k) => { const f = k.shoes(p, { kind: 'shoe' }), h = k.top(p, { slot: 'top', shirt: 1, pocket: 1, hemAt: (p.waist - .05 - p.crotch) / p.k, fit: 1.05, waist: .012, hem: .004, hip: .004, pat: { kind: 'pin', size: .022, c: .74 } }), c = k.collar(p, h, { gap: .1 }), t = k.trousers(p, { rise: .05, crease: 1 }); return [f, h, c, t, k.bag(p, { slot: 'acc2', side: 1, cross: true, size: [.34, .26, .08] }), k.cap(p, { thick: .018, side: .008, part: -.032, recede: .3 })]; } };

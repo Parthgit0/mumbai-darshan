@@ -20,7 +20,7 @@ for e in D:
     rings = [(list(a.exterior.coords), [list(b.exterior.coords) for b in I if a.contains(b.representative_point())]) for a in O]
     if rings: areas.append((e['id'], False, t, rings))
 S, W, N, E = BOX; B = box(W, S, E, N)
-line = unary_union([linemerge(coast) if len(coast) > 1 else coast[0], B.exterior]); land = 0
+line = unary_union([*([linemerge(coast) if len(coast) > 1 else coast[0]] if coast else []), B.exterior]); land = 0
 for p in polygonize(line):
     c = p.representative_point(); 
     # the coast has land on its left: a point just right of any coast piece on this polygon's edge is sea

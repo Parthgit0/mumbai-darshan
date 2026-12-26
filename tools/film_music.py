@@ -2,8 +2,9 @@
 A light swing, as the dance bands of old Bombay played it: guitar on the off-beats, a walking bass, clarinet and harmonium. Written here."""
 import numpy as np, subprocess, sys, os
 from scipy.signal import butter, sosfilt, fftconvolve
-SR = 48000; BPM = 104; B = 60 / BPM; D = 'work/film/'; rng = np.random.default_rng(7)
+SR = 48000; CITY = '--city' in sys.argv; B = 31 / 60 if CITY else 60 / 104; BPM = 60 / B; D = 'work/film/'; OUT = 'mumbai-darshan-city.mp4' if CITY else 'mumbai-darshan.mp4'; PRE = 'city-' if CITY else ''; rng = np.random.default_rng(7)
 CUT = [('sea', 8), ('start', 6), ('taj', 6), ('stalls', 8), ('map', 6), ('oval', 8), ('tower', 4), ('rain', 8), ('night', 8), ('lights', 6), ('card', 12)]
+if CITY: CUT = [('bay', 6), ('coupe', 6), ('gate', 6), ('stroll', 6), ('rides', 6), ('moto', 6), ('map', 5), ('band', 6), ('lanes', 6), ('rain', 5), ('taxi', 6), ('night', 6), ('card', 10)]
 AT = np.cumsum([0] + [b for _, b in CUT]); FR = [round(b * B * 60) for _, b in CUT]; TOTAL = sum(FR) / 60; N = int(TOTAL * SR)
 buf = {k: np.zeros((N + SR * 5, 2)) for k in ('gtr', 'bass', 'clar', 'harm', 'perc', 'amb')}; T = lambda s: np.arange(int(s * SR)) / SR; hz = lambda m: 440 * 2 ** ((m - 69) / 12); flt = lambda x, k, f, o=2: sosfilt(butter(o, f, k, fs=SR, output='sos'), x)
 swing = lambda b: np.floor(b) + ((b % 1) * 1.3 if b % 1 <= .5 else .65 + (b % 1 - .5) * .7)     # the second eighth comes late
@@ -35,7 +36,7 @@ for b, ch in ((0, 'G'), (2, 'E'), (4, 'A'), (6, 'D')): [put('gtr', b + i * .06, 
 for k, ch in enumerate(SEQ[4:]):
     b = 8 + 2 * k
     if b >= AT[-1] - 8: break
-    comp(b, ch); wet = AT[7] <= b < AT[8]
+    comp(b, ch); wet = False
     if b >= AT[3]: put('perc', b, dha(), .5, -.05); put('perc', b + .5, tabla(392), .22, .12); put('perc', b + 1, tabla(294), .34, .12); put('perc', b + 1.5, tabla(392), .26, .12)
     if AT[4] <= b < AT[6] or b >= AT[8]: put('harm', b, harm([m for m in C[ch][1]], 1.95 * B), .22, .3)
 # the melody, in eighths: (beat, length, note)
@@ -58,15 +59,15 @@ for b, l, m in ((4, 1, 76), (5, 1, 75), (6, .5, 74), (6.5, .5, 71), (7, 1, 68), 
 # the town under it: water, rain, a few horns and a bell, all far back
 where = {n: (AT[i] * B, AT[i + 1] * B) for i, (n, _) in enumerate(CUT)}; noise = lambda s, k, f: flt(rng.standard_normal((2, int(s * SR))), k, f)
 def under(n, x, g, fade=.25): a, b = where[n]; m = int((b - a) * SR); e = np.minimum(1, np.minimum(np.arange(m), np.arange(m)[::-1]) / (fade * SR)); i = int(a * SR); buf['amb'][i:i + m] += (x[:, :m] * e).T * g
-for n in ('sea', 'card', 'lights'): a, b = where[n]; t = T(b - a + .1); under(n, noise(b - a + .1, 'band', [180, 1500]) * (.55 + .45 * np.sin(2 * np.pi * t / 4.2)), .16)
-for n in ('start', 'taj', 'stalls', 'oval', 'night'): a, b = where[n]; under(n, noise(b - a + .1, 'band', [70, 520]), .10)
+for n in (('bay', 'gate', 'band', 'card') if CITY else ('sea', 'card', 'lights')): a, b = where[n]; t = T(b - a + .1); under(n, noise(b - a + .1, 'band', [180, 1500]) * (.55 + .45 * np.sin(2 * np.pi * t / 4.2)), .16)
+for n in (('coupe', 'taxi', 'stroll', 'moto', 'lanes', 'night') if CITY else ('start', 'taj', 'stalls', 'oval', 'night')): a, b = where[n]; under(n, noise(b - a + .1, 'band', [70, 520]), .10)
 a, b = where['rain']; under('rain', noise(b - a + .1, 'band', [500, 5200]), .10); under('rain', noise(b - a + .1, 'band', [120, 700]), .12)
 def horn(f, d): t = T(d); return flt(sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 9)) + sum(np.sin(2 * np.pi * f * 1.26 * k * t) / k for k in range(1, 7)), 'band', [350, 2400]) * np.minimum(1, t * 60) * np.minimum(1, (d - t) * 40)
-for n, off, f, p in (('start', 1.1, 392, .6), ('stalls', 1.6, 330, -.6), ('stalls', 3.4, 440, .5), ('rain', 2.1, 350, .6), ('night', 1.2, 392, -.5), ('night', 3.3, 300, .5)):
+for n, off, f, p in (('taxi', 1.0, 330, .4), ('stroll', 1.7, 392, .6), ('rain', 1.5, 350, -.5), ('lanes', 2.1, 440, .4)) if CITY else (('start', 1.1, 392, .6), ('stalls', 1.6, 330, -.6), ('stalls', 3.4, 440, .5), ('rain', 2.1, 350, .6), ('night', 1.2, 392, -.5), ('night', 3.3, 300, .5)):
     for k in (0, .19): put('amb', (where[n][0] + off + k) / B, horn(f, .13), .035, p, False)
-for k in (0, .16): t = T(1.4); put('amb', (where['taj'][0] + 1.3 + k) / B, sum(np.sin(2 * np.pi * f * t) * np.exp(-t * q) for f, q in ((2093, 4), (4310, 7), (5870, 11))) * np.minimum(1, t * 900), .05, .1, False)
+for k in (0, .16): t = T(1.4); put('amb', (where['lanes' if CITY else 'taj'][0] + 1.3 + k) / B, sum(np.sin(2 * np.pi * f * t) * np.exp(-t * q) for f, q in ((2093, 4), (4310, 7), (5870, 11))) * np.minimum(1, t * 900), .05, .1, False)
 t = T(1.6); ir = np.stack([flt(rng.standard_normal(len(t)), 'band', [260, 5000]) * np.exp(-t * 4) for _ in range(2)], 1); ir /= np.sqrt((ir ** 2).sum(0)); G = dict(gtr=1.1, bass=.95, clar=.85, harm=.75, perc=.62); dry = sum(buf[k] * g for k, g in G.items()); wet = buf['clar'] * .4 + buf['gtr'] * .22 + buf['harm'] * .25 + buf['perc'] * .08
 mus = dry[:N] + np.stack([fftconvolve(wet[:, c], ir[:, c])[:N] for c in range(2)], 1) * .5; mus = flt(mus.T, 'high', 36).T; mus = np.tanh(mus / np.percentile(np.abs(mus), 99.7) * .85) * .8; x = mus + buf['amb'][:N] * 1.0; f = int(.9 * SR); x[-f:] *= np.linspace(1, 0, f)[:, None] ** 1.5; x /= np.abs(x).max() / .9; x.astype('<f4').tofile(D + 'sound.f32'); rms = lambda v: 20 * np.log10(np.sqrt((v ** 2).mean()) + 1e-9); print('sound', round(TOTAL, 2), 's', {k: round(rms(v[:N] * G.get(k, 1)), 1) for k, v in buf.items()})
 if '--music' in sys.argv: sys.exit()
-open(D + 'list.txt', 'w').write(''.join(f"file '{n}.mp4'\n" for n, _ in CUT)); parts = sum([['-i', D + n + '.mp4'] for n, _ in CUT], []); fc = ''.join(f'[{i}:v]trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];' for i, n in enumerate(FR)) + ''.join(f'[v{i}]' for i in range(len(CUT))) + f'concat=n={len(CUT)}:v=1:a=0,fade=in:0:20,fade=out:{sum(FR) - 24}:24[v];[{len(CUT)}:a]loudnorm=I=-14.5:TP=-1.2:LRA=9[a]'
-subprocess.run(['ffmpeg', '-y', '-v', 'error', *parts, '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', D + 'sound.f32', '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-r', '60', '-c:v', 'libx264', '-crf', '20', '-maxrate', '15M', '-bufsize', '30M', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', 'mumbai-darshan.mp4'], check=True); print(os.path.getsize('mumbai-darshan.mp4') / 1e6, 'MB')
+open(D + 'list.txt', 'w').write(''.join(f"file '{PRE}{n}.mp4'\n" for n, _ in CUT)); parts = sum([['-i', D + PRE + n + '.mp4'] for n, _ in CUT], []); fc = ''.join(f'[{i}:v]trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];' for i, n in enumerate(FR)) + ''.join(f'[v{i}]' for i in range(len(CUT))) + f'concat=n={len(CUT)}:v=1:a=0,fade=in:0:20,fade=out:{sum(FR) - 24}:24[v];[{len(CUT)}:a]loudnorm=I=-14.5:TP=-1.2:LRA=9[a]'
+subprocess.run(['ffmpeg', '-y', '-v', 'error', *parts, '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', D + 'sound.f32', '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-r', '60', '-c:v', 'libx264', '-crf', '20', '-maxrate', '15M', '-bufsize', '30M', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', OUT], check=True); print(os.path.getsize(OUT) / 1e6, 'MB')
