@@ -34,3 +34,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none } #
 @media (min-height: 521px) and (max-height: 860px) { .menu { bottom: 20px; gap: 11px } .menu h1 { font-size: 50px } .menu .parts { grid-template-columns: repeat(3, 1fr) } .menu .parts span { display: none } .menu .parts button { padding: 10px 12px } .menu .parts b { font-size: 16px } }
 .halt .go { justify-self: center }
 @media (max-height: 520px) { .menu .hours { grid-column: 1 / -1 } .menu .two { order: 1 } .menu .from { order: 2 } .menu .who { order: 3 } }
+
+.serve { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 10px } #ui .serve button { padding: 13px 20px; border-radius: 12px; background: #221b17d9; font-size: 17px; font-weight: 600; white-space: nowrap } #ui .serve button:first-child { background: var(--sun); color: var(--ink) } .serve kbd { margin: 0 6px 0 0; background: #0000002e } #ui.eat .street, #ui.eat .mini, #ui.eat .tools, #ui.eat .way, #ui.eat .dial { opacity: 0; pointer-events: none } #ui.touch .serve kbd { display: none }
+@media (max-width: 560px) { .serve { bottom: 84px } #ui .serve button { padding: 11px 13px; font-size: 15px } } @media (max-height: 520px) { .serve { bottom: 14px } #ui .serve button { padding: 9px 14px; font-size: 15px } }
+.card:not(.off) ~ .note { top: 226px } @media (max-height: 520px) { .card:not(.off) ~ .note { top: 250px } }
