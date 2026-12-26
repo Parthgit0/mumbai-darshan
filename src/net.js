@@ -1,15 +1,16 @@
 // Built copies carry their data zipped (vite.config.js), because not every host zips files on the way out. This puts the unzipping in one place: ask for data/x.json as ever, and data/x.z is fetched and opened.
 // Imported first by the game and by each worker. While developing, the plain files are used.
 const once = self.fetch.bind(self), real = async (u, o) => { for (let i = 0; ; i++) { try { const r = await once(u, o); if (r.status < 500 || i > 2) return r; } catch (e) { if (i > 2 || e.name === 'AbortError') throw e; } await new Promise(r => setTimeout(r, 300 * 3 ** i)); } }, // a dropped line is asked again, up to three times
-  early = new Map(), asked = new Set(); let mapHere; const map = new Promise(r => mapHere = r), Z = /^(.*\/data-\w+\/.*)\.json$/;
+  early = new Map(Object.entries(self.EARLY || {}).map(([k, p]) => [new URL(k, self.location.href).href, p])), abs = k => new URL(k, self.location.href).href, asked = new Set(); let mapHere; const map = new Promise(r => mapHere = r), Z = /^(.*\/data-\w+\/.*)\.json$/;
 const open = r => r.ok ? new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { status: 200 }) : r;
-if (import.meta.env?.PROD) self.fetch = (u, o) => { const m = typeof u === 'string' && Z.exec(u); if (!m) return real(u, o); const k = m[1] + '.z', e = early.get(k); early.delete(k); asked.add(k); return (e ? e.catch(() => real(k, o)) : real(k, o)).then(open); };
+if (import.meta.env?.PROD) self.fetch = (u, o) => { const m = typeof u === 'string' && Z.exec(u); if (!m) return real(u, o); const k = abs(m[1] + '.z'), e = early.get(k); early.delete(k); asked.add(k); return (e ? e.catch(() => real(k, o)) : real(k, o)).then(open); };
 /** To be called once the map itself has arrived: only then does the rest of the queue move on. */
 export { mapHere };
-/** Starts fetching files that will be wanted soon, a few at a time wave by wave, so that a slow line brings first what is needed first. Pictures only warm the browser's own store. */
+/** Files asked for by the page itself, before the game had arrived (vite.config.js), lie in self.EARLY.
+ * Starts fetching files that will be wanted soon, a few at a time wave by wave, so that a slow line brings first what is needed first. Pictures only warm the browser's own store. */
 export async function ahead(base, names) {
-  if (!import.meta.env?.PROD) return; const wave = n => /^(tx-|wall-|open|extras|ground|buildings|streets|layout)/.test(n) ? 0 : /^(people|hero|sky|shops|riders)|\.car\.json$|mini|british|police/.test(n) ? 2 : 1; // 0: the streets, 1: what stands on them, 2: who moves about
-  const one = async (n) => { const u = base + n; try { if (!n.endsWith('.json')) return await (await real(u, { priority: 'low' })).blob(); const k = u.slice(0, -5) + '.z'; if (asked.has(k)) return; const p = real(k); early.set(k, p); p.catch(() => {}); await (await p).clone().arrayBuffer(); } catch { /* the game asks again itself */ } };
+  if (!import.meta.env?.PROD) return; const wave = n => /^(tx-|wall-|open|extras|ground|buildings|streets|layout|horizon|lift)|^\w+\/(ground|buildings|streets|layout|extras|horizon|lift)\./.test(n) ? 0 : /^(people|hero|shops|riders)/.test(n) ? 2 : 1; // 0: the streets, 1: what stands on them, 2: who moves about
+  const one = async (n) => { const u = base + n; try { if (!n.endsWith('.json')) return await (await real(u, { priority: 'low' })).blob(); const k = abs(u.slice(0, -5) + '.z'); if (asked.has(k) || early.has(k)) return; const p = real(k); early.set(k, p); p.catch(() => {}); await (await p).clone().arrayBuffer(); } catch { /* the game asks again itself */ } };
   const send = async w => { const L = names.filter(n => wave(n) === w); let i = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (i < L.length) await one(L[i++]); })); };
   await Promise.all([send(0), map]); await send(1); await send(2);
 }

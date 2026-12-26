@@ -24,7 +24,7 @@ export class Traffic {
     this.types = KINDS.map(k => ({ ...k, n: 0, items: [] })); this.sig = 0; this.k = 1; this.at = {}; this.outs = new Map(); this.halve = new Map(); this.people = new People(scene, streets);
   }
   get p() { return this.people.p; } get np() { return this.people.np; } get walkers() { return this.people.walkers; } get touch() { return this.people.touch; }
-  async load(say) { const f = (id, o) => new Fleet(this.scene, id, [], { live: true, ...o }).load().then(r => { say?.(); return r; }), P = this.people.load(say); for (const t of this.types) { const big = t.L > 6; t.fleet = await f(t.id, { near: big ? 42 : 30, far: 300, maxNear: big ? 6 : 8, maxFar: 26 }); } await P; }
+  async load(say) { const f = (id, o) => new Fleet(this.scene, id, [], { live: true, ...o }).load().then(r => { say?.(); return r; }), P = this.crowd = this.people.load(say); P.catch(() => {}); for (const t of this.types) { const big = t.L > 6; t.fleet = await f(t.id, { near: big ? 42 : 30, far: 300, maxNear: big ? 6 : 8, maxFar: 26 }); } /* the people are not waited for here: update() has none until they have come */ }
   rnd() { return hash(this.k++, 991); }
   clear() { this.hold = 7; this.v.length = 0; this.people.clear(); for (const t of this.types) t.n = 0; }
   spawnCar(x, z, near) {

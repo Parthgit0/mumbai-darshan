@@ -11,7 +11,7 @@ import * as P from './place.js';
 export class Greenery {
   constructor(props) { this.p = props; this.scene = props.scene; this.s = props.s; this.forest = new Forest(this.scene); }
   /** Everything place.js works out. tools/green-place.mjs saves it. */
-  layout() { const { p, s } = this; s.rasters = Object.assign(new Map(), { delete: () => false }); const pond = new Grid(20); for (const q of p.ponds || []) pond.add(q, q[0], q[1], q[0], q[1]); const wet = (x, z) => { for (const q of pond.near(x, z, 8)) if (Math.hypot(q[0] - x, q[1] - z) < 8) return true; return false; }; return { trees: P.packTrees(P.trees(p.K.tree, s, wet)), plants: P.packPlants(P.plants(s, p.K.tree, p.L, wet)) }; }
+  layout() { const { p, s } = this; const pond = new Grid(20); for (const q of p.ponds || []) pond.add(q, q[0], q[1], q[0], q[1]); const wet = (x, z) => { for (const q of pond.near(x, z, 8)) if (Math.hypot(q[0] - x, q[1] - z) < 8) return true; return false; }; return { trees: P.packTrees(P.trees(p.K.tree, s, wet)), plants: P.packPlants(P.plants(s, p.K.tree, p.L, wet)) }; }
   async build(say) {
     const file = fetch('./data/green.json').then(r => r.ok && !/[?&]bake/.test(location.search) ? r.json() : null).catch(() => null), pics = load(); let L = await file; if (!L) L = this.L = this.layout(); await pics; const F = this.forest, kinds = [];
     for (const k of P.KINDS) { const [id, v] = k.split('/'); if (!CAT[id]) { kinds.push(null); continue; } kinds.push(F.add(id, CAT[id])[+v]); if (kinds.length % 3 === 0) { say?.(); await new Promise(r => setTimeout(r)); } }

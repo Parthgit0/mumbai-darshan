@@ -25,7 +25,7 @@ const ROOM = { k2: .75, k6: .7, pillar_box: .4, edward_post_box: .4, street_lamp
 export class Placer {
   constructor(props) { this.p = props; this.s = props.s; this.busy = new Grid(8); this.tall = new Grid(32); this.zones = new Grid(32); this.own = new Map(); this.hoods = new Map(); }
   async ready(L) {
-    this.L = L; const S = this.s, P = this.p; S.rasters.delete = () => false; // keep every raster while we work; done() puts that back
+    this.L = L; const S = this.s, P = this.p;
     const [bp, gp] = await Promise.all(['buildings', 'ground'].map(n => loadPack(`./data/${PART_ID}/${n}.json`))); this.gp = gp; for (const k in ROOM) for (const o of L[k] || []) if (!o.gone) this.block(o.x, o.z, ROOM[k]); for (const l of Object.values(POSTS)) for (const q of l) this.block(...project(q[0], q[1]), 1.5); /* guards, buskers and the rest keep their pitch */
     for (const o of P.K.tree) this.block(o.x, o.z, .55); for (const d of L.docks) { for (const [x, z] of d.slots) { this.block(x, z, 1.1); this.block(x - Math.sin(d.yaw) * 1.6, z + Math.cos(d.yaw) * 1.6, 1); this.zone(x, z, 8.5); } if (d.sign) this.block(...d.sign, .6); const [mx, mz] = d.slots[d.slots.length >> 1] || [], g = mx !== undefined && S.nearest(mx, mz, 90, 6); if (g) { const n = Math.ceil(Math.hypot(g.x - mx, g.z - mz)); for (let i = 1; i < n; i++) this.block(mx + (g.x - mx) * i / n, mz + (g.z - mz) * i / n, 2.6); } } // the way in from the street stays open
     // where nothing may be parked: crossings, lights, bus stops, stations, stalls, starting places, job ends, sights and landmarks, junctions
@@ -37,7 +37,7 @@ export class Placer {
   /** Starts from a layout that is already furnished, so that one new model can be tried without working out the rest again. */
   keep(L, CAT) { this.R = L.rows; this.standOff(); for (const id in L.things) { const P = CAT[id]?.meta.place, [w, d] = P?.size || [.6, .6]; this.own.set(id, L.things[id]); if (P && !P.flat && !P.up && P.at !== 'bay') for (const q of L.things[id]) this.block(q.x, q.z, Math.max(w, d) / 2); } }
   standOff() { const S = this.s; for (const q of this.R) for (let s = q[2]; s <= q[3]; s += 1.8) { const o = S.at(q[0], s), k = S.w[q[0]] / 2 - 1; this.block(o.x - o.dz * q[1] * k, o.z + o.dx * q[1] * k, 1.05); } }
-  done() { delete this.s.rasters.delete; const R = this.s.rasters; for (const k of [...R.keys()].slice(0, Math.max(0, R.size - 14))) R.delete(k); }
+  done() {}
   zone(x, z, r) { this.zones.add([x, z, r], x - r, z - r, x + r, z + r); }
   zoned(x, z) { for (const q of this.zones.near(x, z, 1)) if (Math.hypot(q[0] - x, q[1] - z) < q[2]) return true; return false; }
   block(x, z, r) { this.busy.add([x, z, r], x - r, z - r, x + r, z + r); }
