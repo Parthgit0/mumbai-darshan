@@ -715,7 +715,7 @@ def heights(d, river, foot, graph_w, outdir):
                 for q in p.interiors: dr.polygon([((x - x0) / s, (z - z0) / s) for x, z in q.coords], fill=0)
         return np.asarray(im) > 0
     wet = draw([river]); T = gaussian_filter(T, 5); shore = distance_transform_edt(~wet) * s; T *= np.clip((shore - 4) / 46, 0, 1) ** .8; T = gaussian_filter(T, 2.2); T[wet] = 0
-    road = draw([LineString(PL(q[2])).buffer(ww / 2 + 2.2) for q, ww, _ in graph_w if len(q[2]) > 1]); out = T.copy(); houses = [Polygon(f[0]).buffer(3.2, join_style=2) for f in foot] + CFG.get('level', []); whole = draw(houses) & ~road & ~wet; lab, k = label(whole); flat = 0
+    road = draw([LineString(PL(q[2])).buffer(ww / 2 + 2.2) for q, ww, _ in graph_w if len(q[2]) > 1]); out = T.copy(); houses = [Polygon(f[0]).buffer(3.2, join_style=2) for f in foot] + CFG.get('level', []); tight = draw([Polygon(f[0]).buffer(1.4, join_style=2) for f in foot]); whole = (draw(houses) & ~road | tight) & ~wet; lab, k = label(whole); flat = 0
     from scipy.ndimage import minimum, maximum
     ix = np.arange(1, k + 1); lo, hi = minimum(T, lab, ix), maximum(T, lab, ix); L = np.concatenate([[0], np.where(hi - lo < 4.5, lo + (hi - lo) * .15, np.nan)])[lab]; ok = whole & ~np.isnan(L); out[ok] = L[ok]; rest = whole & np.isnan(L)
     for g in houses:   # long rows on a slope: each house by itself

@@ -1,7 +1,7 @@
 // Real mouldings laid over the walls near the rider: sills, cornices, door cases, shopfronts, railings, chimneys.
 // Parts are built once and stamped into one mesh per 32 m square, so thirty styles cost no more draw calls than one.
 // With distance everything small sinks back into the wall, where the shader has already painted it; nothing pops.
-import * as THREE from 'three';
+import { hilly } from '../lift.js'; import * as THREE from 'three';
 import { WORN, BOARD, look, letters } from './shops.js'; import { told } from './layout.js';
 import { FIT as K } from './fit.js';
 import { U, project } from '../data.js';
@@ -130,9 +130,9 @@ function reliefMat(T, signTex) {
   const m = new THREE.MeshStandardMaterial({ roughness: .9 }); m.name = 'relief'; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, surfaces(T), { tSign: { value: signTex } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD, aI; attribute vec4 aC, aM; varying vec3 rC, rW, rN; flat varying vec3 rK; varying vec2 rU; vec4 ub(vec4 v) { return v + step(v, vec4(-.5)) * 256.; }')
+    s.vertexShader = (hilly() ? '#define LIFT_POINT\nvec2 lPoint;\n' : '') + s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD, aI; attribute vec4 aC, aM; varying vec3 rC, rW, rN; flat varying vec3 rK; varying vec2 rU; vec4 ub(vec4 v) { return v + step(v, vec4(-.5)) * 256.; }')
       .replace('#include <begin_vertex>', `vec3 transformed = position; { vec4 c = ub(aC), m = ub(aM); float cls = mod(m.y, 4.), an = m.x / 256. * 6.2831853; vec3 w = (modelMatrix * vec4(position, 1.)).xyz; float d = distance(w.xz, cameraPosition.xz), f = cls > 2.5 ? smoothstep(66., 78., d) : cls > 1.5 ? smoothstep(150., 184., d) : cls > .5 ? smoothstep(140., 184., d) : smoothstep(54., 76., d);
-        if (cls < 1.5) transformed.xz -= vec2(cos(an), sin(an)) * aD * f * .95; else if (cls < 2.5) transformed.y -= 0.; rC = c.rgb / 255.; rK = vec3(c.w, m.z, floor(m.y / 4.) * 128. + aI); rU = m.zw / 255.; rW = w; rN = normalize(normal); }`);
+        if (cls < 1.5) transformed.xz -= vec2(cos(an), sin(an)) * aD * f * .95; else if (cls < 2.5) transformed.y -= 0.; ${hilly() ? 'lPoint = w.xz - vec2(cos(an), sin(an)) * (max(aD, 0.) * length(modelMatrix[0].xyz) + 1.3);' : ''} rC = c.rgb / 255.; rK = vec3(c.w, m.z, floor(m.y / 4.) * 128. + aI); rU = m.zw / 255.; rW = w; rN = normalize(normal); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
       void board(vec3 base, vec4 nB, vec3 tg, vec3 n); // in shops.js, like lived()
       varying vec3 rC, rW, rN; flat varying vec3 rK; varying vec2 rU; uniform sampler2D tSign; vec3 fCol, fEmis, fN; float fRough, fMetal, fGlass, fStreet, fSunny = 0.; vec3 fHouse = vec3(.3, .26, .215); ${SKIN}

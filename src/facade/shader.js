@@ -1,6 +1,6 @@
 // Draws every ordinary wall. Street fronts are drawn from a record in a data texture (written by layout.js), so that the
 // picture here and the real mouldings laid over it (relief.js) agree to the centimetre. Yards, roofs and old stone need no record.
-import * as THREE from 'three';
+import { hilly } from '../lift.js'; import * as THREE from 'three';
 import { WORN, ROOMS, SHOP, rooms } from './shops.js';
 import { U } from '../data.js';
 import { wallSurface } from './surface.js';
@@ -210,7 +210,7 @@ export function wallMat(T, signTex, frontTex) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 }); m.shadowSide = THREE.DoubleSide; m.name = 'walls';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, surfaces(T), { tSign: { value: signTex }, tFront: frontTex, tRooms: { value: rooms() } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aW; attribute vec4 aS; attribute vec2 aId; attribute vec4 aC; varying vec2 vP; flat varying vec3 vW; flat varying vec4 vS; flat varying vec2 vId; flat varying vec4 vC; varying vec3 vWp; flat varying vec3 vWn;')
+    s.vertexShader = (hilly() ? '#define LIFT_OWN\nattribute float aLift;\n' : '') + s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aW; attribute vec4 aS; attribute vec2 aId; attribute vec4 aC; varying vec2 vP; flat varying vec3 vW; flat varying vec4 vS; flat varying vec2 vId; flat varying vec4 vC; varying vec3 vWp; flat varying vec3 vWn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aUv; vW = aW; vS = aS; vId = aId; vC = aC; vWp = position; vWn = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + FACADE)
       .replace('#include <color_fragment>', 'facade(); diffuseColor.rgb = fCol;')
