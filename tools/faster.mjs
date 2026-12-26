@@ -1,0 +1,12 @@
+// Does the speed build by itself, and is Shift offered? node tools/faster.mjs desk|phone   (dev server on)
+import { chromium } from 'playwright-core';
+const phone = process.argv[2] === 'phone', b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] }), c = await b.newContext(phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), p = await c.newPage(), bad = [], wait = ms => p.waitForTimeout(ms); p.on('pageerror', e => bad.push(e.message));
+await p.goto('http://localhost:5230/?part=bandra'); await p.waitForFunction(() => window.MB?.took, null, { timeout: 80000 }); await wait(500); await p.screenshot({ path: `work/look/faster-menu-${phone ? 'phone' : 'desk'}.jpg`, type: 'jpeg' }); await p.click('.menu .go'); await wait(3800);
+const cdp = await c.newCDPSession(p), down = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 420, y: 200 }] }) : p.keyboard.down('w'), up = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.keyboard.up('w');
+for (const id of ['cycle', 'tourer', 'racer', 'coupe', 'taxi']) {
+  await p.evaluate(async id => { await MB.rides.use(id); const [x, z] = MB.project(19.0325, 72.8160), g = MB.streets.nearest(x, z, 400, 6); MB.bike.place(g.x, g.z, Math.atan2(g.dx, -g.dz)); MB.traffic.v.length && (MB.traffic.hit = () => false); }, id); await wait(600);
+  await down(); const r = []; for (let i = 0; i < 7; i++) { await wait(2000); const s = await p.evaluate(() => [Math.round(MB.bike.v * 3.6), MB.I.rush.toFixed(2), document.querySelector('.note').classList.contains('off') ? '' : document.querySelector('.note').textContent]); r.push(s.join(' ')); if (s[2] && id === 'cycle') await p.screenshot({ path: 'work/look/faster-note.jpg', type: 'jpeg' }); }
+  let sh = ''; if (!phone) { await p.keyboard.down('Shift'); await wait(3000); sh = await p.evaluate(() => Math.round(MB.bike.v * 3.6)); await p.keyboard.up('Shift'); } await up(); await wait(400); console.log(id, r.join(' | '), 'shift', sh, 'after letting go rush', await p.evaluate(() => MB.I.rush));
+}
+// auto ride and walking stay as they were
+console.log('foot', await p.evaluate(async () => { MB.hold(true); await MB.rides.off(); MB.K.go = true; MB.step(8); MB.K.go = false; return [MB.rides.foot, MB.bike.v.toFixed(2), MB.I.rush]; })); console.log('errors', bad); await b.close();

@@ -9,7 +9,7 @@ const Q = phone ? [{ dpr: 1.1, most: .5, ms: 0, ao: false, sh: 1024, cars: .5, f
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('mumbai-' + k)); localStorage.setItem('mumbai-' + k, JSON.stringify(v)); } catch { /* private window */ } return null; };
 const BAY = BANDRA || !!PART.hills; if (BAY) { for (const k in TIMES) TIMES[k].fog *= .42; Object.assign(TIMES.golden, { zen: 0x3f6aa6, glow: 0xff9248 }); } Object.assign(TIMES.golden, { az: PART.sun, el: 13, sun: 0xffb877, hor: BAY ? 0xe9b48e : 0xeec59c, glow: BAY ? 0xff9248 : 0xffa45a }); // the sun goes down behind the Oval, over the other bay
 let renderer, scene, camera, finish, sky, ground, city, streets, world, props, guide, trip, map, boards, bike, rides, you, traffic, hud, harbour, food = null, bridge = null, mode = 'load', level = 2, clock = 0, prev = 0, frames = 0, frozen = false, fly = null, tS = 0, time = 'golden', wet = 0; const pace = new Pace(), found = new Set(store('found') || []), sound = new CitySound(); let loud = store('sound') !== false, from = null /* the place on the map to start from */, mine = RIDES.find(r => r.id === (qs.get('ride') || store('ride'))) || RIDES[0], leaving = false, mapFrom = 'ride';
-const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid: false, hop: false, back: false, looking: false }, K = {}, touch = { id: null, x: 0, v: 0 };
+const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, rush: 0, skid: false, hop: false, back: false, looking: false }, K = {}, touch = { id: null, x: 0, v: 0 };
 function quality(k) { level = k; const o = Q[k], w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, o.dpr, o.most ? Math.sqrt(o.most * 1e6 / (w * h)) : 9); renderer.setPixelRatio(d); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); finish.ao = o.ao; finish.level = k; finish.resize(Math.max(2, Math.round(w * d)), Math.max(2, Math.round(h * d)), o.ms); const s = sky.sun.shadow; if (s.mapSize.x !== o.sh || !s.map) { s.mapSize.set(o.sh, o.sh); s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = sunMap(o.sh); } sky.res = o.sh; if (traffic) traffic.density = o.cars; props?.clutter?.quality(k); }
 function hour(t, w = wet) { time = t; wet = w; sky.set(t, w); }
 /** Joins the left-hand side of the road. yaw: a compass bearing in degrees. */
@@ -44,12 +44,19 @@ canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || m
 
 /** Has the player run into a car? A car is felt along its whole length. */
 function touching(p) { const k = bike.k; if (k?.kind !== 'car') return traffic.hit(p, bike.v, rides.foot ? .28 : .38); const [L, W] = k.half, [fx, fz] = bike.fwd(); let hit = false; for (const o of [L - W, 0, W - L]) { const q = { x: p.x + fx * o, z: p.z + fz * o }, x = q.x, z = q.z; if (traffic.hit(q, bike.v, W - .08)) { p.x += q.x - x; p.z += q.z - z; hit = true; } } return hit; }
+/** The accelerator has no cruise to hold it back: keep it down and you reach the top speed. On foot a thumb kept down starts to run, as a phone has no Shift. */
+let going = 0;
+function faster(dt) {
+  const mine = mode === 'ride' && !fly && !leaving && !trip.auto && !(trip.rest > 0) && I.go && !I.brake; going = mine ? going + dt : 0; I.rush = clamp((going - 1) / 3, 0, 1);
+  if (mine && rides.foot) { if (hud.touch && going > 2.5) I.sprint = true; } else if (mine && bike.move) I.sprint = true;
+}
 /** One step of the world, without drawing it. */
 function sim(dt) {
   const live = mode === 'ride' || mode === 'menu' || mode === 'still'; if (live) clock += dt; U.uTime.value = clock; const p = bike.pos;
   I.go = !!K.go || touch.id !== null; I.brake = !!K.brake; I.brakeHeld = I.brake ? I.brakeHeld + dt : 0; I.sprint = !!K.sprint; I.back = !!K.back; I.steer = clamp((K.right ? 1 : 0) - (K.left ? 1 : 0) + touch.v, -1, 1);
   if (mode === 'ride' && !fly) { if ((trip.auto || trip.rest > 0) && (K.go || K.left || K.right || K.brake || touch.id !== null)) endTrip('You are riding'); if (trip.rest > 0) { I.go = false; I.brake = bike.v > .2; I.steer = 0; if ((trip.rest -= dt) <= 0) { looking = null; if (trip.tour) tour(); } } else if (trip.P && trip.update(dt, bike, I) === 'there') arrived(); }
   if (!trip.auto) rides.slim = false;
+  faster(dt);
   if (leaving) { I.go = false; I.steer = 0; I.brake = bike.v > .15; I.brakeHeld = 0; if (Math.abs(bike.v) < .4 && mode === 'ride') { leaving = false; bike.v = 0; rides.off().then(q => { if (!q) return; mount(); bike.setView(1); hud.say(hud.touch ? 'Hold a thumb to walk' : 'Walk with W, run with Shift'); }).catch(e => console.warn(e)); } }
   if (fly || food?.on) { I.go = I.hop = I.brake = false; I.steer = 0; }
   if (mode === 'ride') { bike.update(dt, I, (e, v) => sound.event(e, v)); I.hop = false; if (hilly() && !rides.foot && Math.abs(bike.v) > .6) { const [fx, fz] = bike.fwd(); bike.v -= (lift(p.x + fx * 3, p.z + fz * 3) - lift(p.x - fx * 3, p.z - fz * 3)) / 6 * (bike.k?.id === 'cycle' ? 3.2 : 4.5) * dt; } /* uphill is work */ if (trip.auto && trip.ghost) { /* squeezing through a jam */ } else if (touching(p)) { if (bike.v > 2) sound.thud(.35); bike.v *= trip.auto ? .9 : rides.foot ? .8 : .3; } const [x0, z0, x1, z1] = ground.bounds; p.x = clamp(p.x, x0 + 6, x1 - 6); p.z = clamp(p.z, z0 + 6, z1 - 6); ground.keepIn(p); if (traffic.touch && bike.v > 1 && !rides.foot) bike.v *= Math.exp(-dt * 7); }
